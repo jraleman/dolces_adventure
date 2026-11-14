@@ -780,6 +780,16 @@ func _has_seen_touch_hint() -> bool:
 	return seen
 
 
+func _layout_shared_hud() -> void:
+	super()
+	if not is_instance_valid(_time_caption):
+		return
+	(_time_caption.get_parent() as Control).visible = _daily != null
+	if _daily != null:
+		_style_shared_hud_label(_time_caption, 14)
+		_time_caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+
+
 func _prepare_touch_header() -> void:
 	_hud_margins = _hud.get_node("Overlay/Margins") as MarginContainer
 	for edge: String in ["left", "top", "right", "bottom"]:
@@ -842,6 +852,7 @@ func _fit_touch_header(readability: float, touch_readability: float) -> void:
 	else:
 		Responsive.set_margins(_hud_margins, _normal_margins[0], _normal_margins[1],
 			_normal_margins[2], _normal_margins[3])
+	_layout_shared_hud()
 
 
 ## A long run's score must fit its card without pushing Pause off a phone.
@@ -853,7 +864,8 @@ func _fit_touch_score() -> void:
 	var width := font.get_string_size(_player_one_score.text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var style := _player_one_card.get_theme_stylebox("panel")
-	var available := _player_one_card.custom_minimum_size.x - style.get_minimum_size().x
+	var available := get_viewport_rect().size.x - 32 * _shell_hud_unit \
+		- style.get_minimum_size().x - _player_one_caption.get_combined_minimum_size().x
 	font_size = maxi(1, floori(font_size * minf(1.0, available / maxf(width, 1.0))))
 	if font_size != _player_one_score.get_theme_font_size("font_size"):
 		_player_one_score.add_theme_font_size_override("font_size", font_size)
@@ -867,9 +879,7 @@ func _playfield_bounds() -> Rect2:
 	var readability := maxf(1.0, 1.0 / maxf(WorldView.physical_scale(self), 0.01) / 1.5)
 	var margin := 16.0 * readability
 	var area := get_viewport_rect().size
-	var time_card := _time_label.get_parent().get_parent() as Control
-	var top := maxf(_player_one_card.get_global_rect().end.y,
-		maxf(time_card.get_global_rect().end.y, _pause_button.get_global_rect().end.y)) + margin
+	var top := _shell_top_bar.get_global_rect().end.y + margin
 	var bottom := area.y - margin
 	var caption := get_node("%AudioCaption") as Control
 	if caption.is_visible_in_tree():

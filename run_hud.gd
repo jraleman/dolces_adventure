@@ -31,7 +31,7 @@ func _ready() -> void:
 	name = "RunHud"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Art.INK, 0.72)
+	style.bg_color = Color(Art.INK, 0.18)
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 12
 	style.content_margin_right = 14

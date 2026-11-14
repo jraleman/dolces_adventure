@@ -27,8 +27,9 @@ The course seed appears in results so a run can be replayed.
 **Daily UTC - Backyard** (v2 source) is always available in the same run
 picker. Every attempt on one UTC date uses the same Backyard endless course,
 with unlimited retries and separate daily bests. Your device's UTC clock
-chooses the date; a started run keeps its date/seed through midnight. Play
-Again on the next UTC date starts that day's course. Assists, achievements
+chooses the date; a started run keeps its date/seed through midnight, with that
+frozen date visible in the compact HUD. Play Again on the next UTC date starts
+that day's course. Assists, achievements
 and Treats work normally; there is no online leaderboard.
 
 **Endless - Hills** (v2 source) starts in the Backyard and follows the same
