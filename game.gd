@@ -173,6 +173,7 @@ static func manifest() -> GameManifest:
 	}
 	var theme := GameTheme.new()
 	theme.logo_texture_path = ROOT + "assets/game-icon.png"
+	theme.cover_texture_path = ROOT + "assets/cover.png"
 	theme.accent = Art.MUSTARD
 	theme.light = Art.CREAM
 	theme.plaque_color = Color("5a3d2e")
