@@ -286,8 +286,20 @@ static func backdrop(biome: int) -> Dictionary:
 				var height := 2.6 + float(house % 2) * 0.8
 				lit.box(Vector3(x, height * 0.5, 0), Vector3(4.2, height, 2.0),
 					[Color("e8d7c0"), Color("cfe0e6"), Color("f0e2c8"), Color("d8e4cc")][house])
-				lit.box(Vector3(x, height + 0.55, 0), Vector3(3.2, 3.2, 2.1), Art.KETCHUP.darkened(0.25),
-					Vector3(0, 0, PI / 4))
+				var roof: Color = [Color("b56353"), Color("5c8891"), Color("bd8061"), Color("6f8495")][house]
+				lit.triangle(Vector3(x - 2.12, height, 1.01), Vector3(x + 2.12, height, 1.01),
+					Vector3(x, height + 1.35, 1.01), WHITE.darkened(0.10))
+				for side: float in [-1, 1]:
+					lit.box(Vector3(x + side * 1.14, height + 0.63, 0),
+						Vector3(2.84, 0.19, 2.48), roof, Vector3(0, 0, -side * 0.56))
+					var window := Vector3(x + side * 1.1, height * 0.56, 1.035)
+					lit.box(window, Vector3(0.85, 0.96, 0.08), Color("719498"))
+					lit.box(window + Vector3(0, 0.03, 0.065), Vector3(0.065, 0.9, 0.05), WHITE)
+					lit.box(window + Vector3(0, -0.49, 0.04), Vector3(1.04, 0.11, 0.19), roof)
+				lit.box(Vector3(x, 0.77, 1.07), Vector3(0.72, 1.54, 0.13), roof.darkened(0.20))
+				lit.box(Vector3(x + 1.38, height + 1.08, -0.24), Vector3(0.39, 0.98, 0.49), roof)
+				if house == 0:
+					_corner_bakery(lit, Vector3(x, 0, 1.2))
 				lit.ellipsoid(Vector3(x + 4.5, 0.6, 0.8), Vector3(3.0, 1.6, 1.5), LEAF_DARK, 10)
 		ChunkLibrary.Biome.PARK:
 			for hill in 3:
@@ -321,3 +333,18 @@ static func backdrop(biome: int) -> Dictionary:
 							glow.box(Vector3(x - 0.8 + window * 1.6, 1.0 + floor_index * 1.4, 1.52),
 								Vector3(0.7, 0.6, 0.05), LANTERN.darkened(0.15))
 	return {"lit": lit.finish(), "glow": glow.finish()}
+
+
+static func _corner_bakery(lit: MeshBuilder, at: Vector3) -> void:
+	var berry := Color("ac625c")
+	for stripe in 9:
+		var color := berry if stripe % 2 == 0 else WHITE
+		var hem := at + Vector3((stripe - 4) * 0.52, 2.05, 0.45)
+		lit.box(hem, Vector3(0.52, 0.16, 1.05), color, Vector3(0.25, 0, 0))
+		lit.ellipsoid(hem + Vector3(0, -0.15, 0.49), Vector3(0.52, 0.35, 0.12), color, 8)
+	var sign := at + Vector3(0, 4.13, -0.55)
+	lit.box(sign - Vector3.UP * 0.66, Vector3(0.18, 1.32, 0.18), BARK)
+	lit.ellipsoid(sign, Vector3(2.23, 1.0, 0.56), Color("ab7948"), 12)
+	for cut in 3:
+		lit.box(sign + Vector3((cut - 1) * 0.44, 0.12, 0.24),
+			Vector3(0.095, 0.40, 0.08), WHITE, Vector3(0, 0, -0.44))

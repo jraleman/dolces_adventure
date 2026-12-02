@@ -16,6 +16,7 @@ extends Node3D
 
 const Art = preload("res://games/dolces_adventure/dolce_art.gd")
 const MeshBuilder = preload("res://games/dolces_adventure/world/mesh_builder.gd")
+const Detail = preload("res://scripts/miniature_detail.gd")
 const State = preload("res://games/dolces_adventure/run_state.gd")
 const Grid = preload("res://games/dolces_adventure/tile_grid.gd")
 const OutfitModels = preload("res://games/dolces_adventure/world/outfit_models.gd")
@@ -72,6 +73,7 @@ var _rig: Node3D
 var _torso: Node3D
 var _belly: MeshInstance3D
 var _head: Node3D
+var _portrait: MeshInstance3D
 var _tail: Node3D
 var _collar: MeshInstance3D
 var _hat: MeshInstance3D
@@ -91,7 +93,10 @@ var _snap := true
 
 func _init() -> void:
 	name = "Dolce"
-	_finish = Art.material(0.75)
+	# Keep an instance-local, alpha-capable material for the i-frame pulse.
+	_finish = Art.material(0.065)
+	_finish.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	_finish.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_rig = Node3D.new()
 	_rig.name = "Rig"
 	add_child(_rig)
@@ -102,7 +107,10 @@ func _init() -> void:
 		_legs.append(_pivot(_torso, LEG_NAMES[index], LEG_PIVOTS[index]))
 		_part(_legs[index], "leg")
 	_head = _pivot(_torso, "Head", HEAD_PIVOT)
-	_part(_head, "head")
+	_portrait = _part(_head, "head")
+	# Bake the two expression swaps here, not on the first jump or treat.
+	mesh_for("head_happy")
+	mesh_for("head_alert")
 	for side: float in [1.0, -1.0]:
 		var ear := _pivot(_head, "EarNear" if side > 0.0 else "EarFar",
 			Vector3(EAR_PIVOT.x, EAR_PIVOT.y, EAR_PIVOT.z * side))
@@ -185,6 +193,13 @@ func present(state: State, delta: float, motion_reduced: bool) -> void:
 	_reaction_left = maxf(0.0, _reaction_left - delta)
 	_pose = pose_for(state, _victory)
 	_apply(_targets(state), delta)
+	var face := "head"
+	if _pose == SIT or (_reaction == "eat" and _reaction_left > 0.0):
+		face = "head_happy"
+	elif _pose in [FALL, TUMBLE] or (_reaction == "hurt" and _reaction_left > 0.0):
+		face = "head_alert"
+	if _portrait.mesh != _meshes[face]:
+		_portrait.mesh = _meshes[face]
 	_present_blink(state)
 	_present_tumble(state)
 
@@ -363,6 +378,9 @@ func _part(parent: Node3D, part: String) -> MeshInstance3D:
 
 ## Each part's mesh, built once and shared by every Dolce on screen.
 static func mesh_for(part: String) -> ArrayMesh:
+	if part == "tail" and not _meshes.has(part):
+		_meshes[part] = Detail.curled_tail(Vector3.UP * 0.062, Vector3.LEFT, 0.064,
+			Vector2(-2.22, 2.44), Vector2(0.093, 0.041), Art.FAWN, Art.MARKINGS)
 	if not _meshes.has(part):
 		var mesh := MeshBuilder.new()
 		match part:
@@ -373,29 +391,51 @@ static func mesh_for(part: String) -> ArrayMesh:
 			"belly":
 				mesh.ellipsoid(Vector3(0.0, -0.05, 0), Vector3(0.24, 0.1, 0.16), Art.MARKINGS, 14)
 			"leg":
-				mesh.cylinder(Vector3(0, -0.06, 0), 0.028, 0.13, Art.FAWN, Vector3.ZERO, 10)
-				mesh.ellipsoid(Vector3(0.012, -0.135, 0), Vector3(0.06, 0.035, 0.055),
+				mesh.ellipsoid(Vector3(0, -0.023, 0), Vector3(0.085, 0.16, 0.081), Art.FAWN, 12)
+				mesh.ellipsoid(Vector3(-0.006, -0.088, 0), Vector3(0.059, 0.11, 0.057), Art.FAWN, 12)
+				mesh.ellipsoid(Vector3(0.012, -0.135, 0), Vector3(0.08, 0.043, 0.064),
 					Art.MARKINGS, 10)
-			"head":
-				mesh.ellipsoid(Vector3(0.05, 0.05, 0), Vector3(0.19, 0.17, 0.17), Art.FAWN, 18)
+				for toe in [-1, 0, 1]:
+					mesh.ellipsoid(Vector3(0.031, -0.135, toe * 0.016),
+						Vector3(0.036, 0.026, 0.018), Art.MARKINGS, 8)
+			"head", "head_happy", "head_alert":
+				var happy := part == "head_happy"
+				var alert := part == "head_alert"
+				mesh.ellipsoid(Vector3(0.05, 0.048, 0), Vector3(0.204, 0.183, 0.188), Art.FAWN, 18)
 				mesh.ellipsoid(Vector3(0.1, 0.075, 0), Vector3(0.06, 0.08, 0.07), Art.MARKINGS, 10)
 				mesh.ellipsoid(Vector3(0.13, 0.0, 0), Vector3(0.1, 0.07, 0.08), Art.MARKINGS, 12)
 				mesh.ellipsoid(Vector3(0.18, 0.015, 0), Vector3(0.035, 0.03, 0.04), Art.NOSE, 8)
+				var chin := -0.033 if happy or alert else -0.023
+				mesh.ellipsoid(Vector3(0.141, chin, 0), Vector3(0.072, 0.045, 0.066), Art.NOSE, 10)
+				mesh.ellipsoid(Vector3(0.159, chin - 0.012, 0.005),
+					Vector3(0.063 if happy else 0.042, 0.028, 0.049), Art.EAR_INSIDE, 12)
 				for side: float in [1.0, -1.0]:
-					mesh.ellipsoid(Vector3(0.1, 0.07, 0.06 * side), Vector3(0.035, 0.04, 0.025),
-						Art.NOSE, 8)
-					mesh.ellipsoid(Vector3(0.112, 0.08, 0.072 * side), Vector3.ONE * 0.01,
-						Color.WHITE, 6)
+					mesh.ellipsoid(Vector3(0.133, 0.003, 0.033 * side),
+						Vector3(0.075, 0.055, 0.047), Art.MARKINGS, 12)
+					for dot in 3:
+						mesh.ellipsoid(Vector3(0.123 + dot * 0.012, 0.007 - (dot % 2) * 0.009,
+							side * (0.057 - absf(dot - 1) * 0.002)), Vector3.ONE * 0.007, Art.FAWN_DARK, 8)
+					if happy:
+						var arch := PackedVector3Array([Vector3(0.065, 0.064, 0.092 * side),
+							Vector3(0.078, 0.077, 0.094 * side), Vector3(0.093, 0.081, 0.092 * side),
+							Vector3(0.109, 0.078, 0.086 * side), Vector3(0.127, 0.066, 0.072 * side)])
+						for i in range(1, arch.size()):
+							mesh.beam(arch[i - 1], arch[i], 0.008, Art.NOSE)
+					else:
+						mesh.ellipsoid(Vector3(0.096, 0.073, 0.073 * side),
+							Vector3(0.083, 0.091 if alert else 0.078, 0.041), Art.MARKINGS, 14)
+						mesh.ellipsoid(Vector3(0.101, 0.071, 0.089 * side),
+							Vector3(0.060, 0.066, 0.027), Art.FAWN_DARK, 12)
+						mesh.ellipsoid(Vector3(0.108, 0.066 if alert else 0.075, 0.101 * side),
+							Vector3(0.033 if alert else 0.045, 0.044 if alert else 0.054, 0.018), Art.NOSE, 12)
+						mesh.ellipsoid(Vector3(0.115, 0.082 if alert else 0.088, 0.108 * side),
+							Vector3.ONE * 0.014, Color.WHITE, 8)
+					mesh.ellipsoid(Vector3(0.086, 0.122 if alert else 0.109, 0.059 * side),
+						Vector3(0.045, 0.016, 0.025), Art.FAWN_DARK, 8)
 			"ear_near", "ear_far":
 				var side := 1.0 if part == "ear_near" else -1.0
 				mesh.ellipsoid(Vector3(0, 0.065, 0), Vector3(0.075, 0.13, 0.03), Art.FAWN, 12)
 				mesh.ellipsoid(Vector3(0.006, 0.06, 0.012 * side), Vector3(0.045, 0.09, 0.012),
 					Art.EAR_INSIDE, 10)
-			"tail":
-				# A curl over the back, the chihuahua-mix tail (DESIGN §7.2).
-				mesh.ellipsoid(Vector3(-0.03, 0.035, 0), Vector3.ONE * 0.06, Art.FAWN, 8)
-				mesh.ellipsoid(Vector3(-0.035, 0.085, 0), Vector3.ONE * 0.055, Art.FAWN, 8)
-				mesh.ellipsoid(Vector3(-0.005, 0.12, 0), Vector3.ONE * 0.05, Art.FAWN, 8)
-				mesh.ellipsoid(Vector3(0.035, 0.115, 0), Vector3.ONE * 0.04, Art.MARKINGS, 8)
 		_meshes[part] = mesh.finish()
 	return _meshes[part]

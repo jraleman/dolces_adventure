@@ -111,7 +111,7 @@ static func build(id: String) -> Node3D:
 	holder.name = id.to_pascal_case()
 	var finish := Art.material()
 	if id in PESTS:
-		_add(holder, PestModels.mesh_for(id), finish)
+		_add(holder, PestModels.mesh_for(id), PestModels.finish_for(id, finish))
 	elif id == "lunchbox":
 		var box := MeshBuilder.new()
 		FoodModels.lunchbox(box, Vector3(0, 0.46, 0), 0.92, false)

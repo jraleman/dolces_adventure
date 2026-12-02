@@ -23,6 +23,13 @@ const SKIN := Color("f0c4a0")
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
 
+## Bottles and appliances retain their original finish in both play and gallery.
+static func finish_for(kind: String, prop_finish: StandardMaterial3D) -> Material:
+	if kind not in [Pests.PIGEON, Pests.SQUIRREL, Pests.SEAGULL, Pests.GNOME]:
+		return prop_finish
+	return preload("res://scripts/miniature_detail.gd").ink()
+
+
 static func mesh_for(kind: String) -> ArrayMesh:
 	if not _cache.has(kind):
 		match kind:
@@ -49,8 +56,14 @@ static func _squirrel() -> ArrayMesh:
 	mesh.ellipsoid(Vector3(0.02, 0.18, 0), Vector3(0.32, 0.24, 0.2), fur, 14)
 	mesh.ellipsoid(Vector3(0.18, 0.3, 0), Vector3(0.16, 0.15, 0.15), fur, 12)
 	mesh.ellipsoid(Vector3(0.24, 0.28, 0), Vector3(0.07, 0.06, 0.08), Color("f1d6b8"), 8)
-	mesh.ellipsoid(Vector3(0.2, 0.33, 0.06), Vector3(0.03, 0.035, 0.02), Art.INK, 6)
-	mesh.ellipsoid(Vector3(0.16, 0.4, 0.04), Vector3(0.04, 0.07, 0.03), fur.darkened(0.2), 6)
+	for side: float in [-1.0, 1.0]:
+		mesh.ellipsoid(Vector3(0.202, 0.324, side * 0.063), Vector3(0.065, 0.069, 0.034), BEARD, 10)
+		mesh.ellipsoid(Vector3(0.211, 0.323, side * 0.078), Vector3(0.039, 0.045, 0.022), Art.INK, 8)
+		mesh.ellipsoid(Vector3(0.16, 0.38, side * 0.044), Vector3(0.047, 0.09, 0.032), fur, 8)
+		mesh.ellipsoid(Vector3(-0.042, 0.125, side * 0.069), Vector3(0.17, 0.19, 0.12), fur, 10)
+		mesh.ellipsoid(Vector3(-0.007, 0.044, side * 0.072), Vector3(0.18, 0.057, 0.084), fur, 8)
+		mesh.ellipsoid(Vector3(0.113, 0.19, side * 0.085), Vector3(0.09, 0.055, 0.06), Art.MARKINGS, 8)
+	mesh.ellipsoid(Vector3(0.265, 0.291, 0), Vector3(0.036, 0.033, 0.046), Art.INK, 8)
 	# The big bushy tail, curled up over its back, is the squirrel's silhouette.
 	mesh.ellipsoid(Vector3(-0.17, 0.3, 0), Vector3(0.16, 0.36, 0.16), fur.lightened(0.15), 12)
 	mesh.ellipsoid(Vector3(-0.11, 0.5, 0), Vector3(0.2, 0.16, 0.16), fur.lightened(0.15), 10)
@@ -73,10 +86,17 @@ static func _seagull() -> ArrayMesh:
 	mesh.ellipsoid(Vector3(0, 0.2, 0), Vector3(0.48, 0.2, 0.2), Color("f4f4f2"), 14)
 	mesh.ellipsoid(Vector3(0.24, 0.27, 0), Vector3(0.16, 0.15, 0.14), Color("f4f4f2"), 10)
 	mesh.cylinder(Vector3(0.36, 0.26, 0), 0.03, 0.12, BEAK, Vector3(0, 0, -PI / 2), 8, 0.2)
-	mesh.ellipsoid(Vector3(0.27, 0.31, 0.06), Vector3(0.03, 0.03, 0.02), Art.INK, 6)
+	for side: float in [-1.0, 1.0]:
+		mesh.ellipsoid(Vector3(0.269, 0.298, side * 0.056), Vector3(0.051, 0.055, 0.024), Art.INK, 8)
+		mesh.ellipsoid(Vector3(0.277, 0.309, side * 0.068), Vector3.ONE * 0.015, BEARD, 6)
 	# Wings raised and swept back, so it reads as flying even when still.
 	mesh.rounded_box(Vector3(-0.06, 0.36, 0), Vector3(0.46, 0.05, 0.66), 0.024,
 		Color("9aa3ad"), Vector3(0, 0, 0.5))
+	for side: float in [-1.0, 1.0]:
+		for tip in 3:
+			mesh.ellipsoid(Vector3(-0.16 + tip * 0.063, 0.32 + tip * 0.031, side * (0.30 + tip * 0.012)),
+				Vector3(0.10, 0.038, 0.22), Color("515969"), 8)
+		mesh.ellipsoid(Vector3(0.005, 0.292, side * 0.079), Vector3(0.20, 0.17, 0.080), Color("f4f4f2"), 10)
 	mesh.box(Vector3(-0.27, 0.22, 0), Vector3(0.14, 0.04, 0.14), Color("3c3f45"), Vector3(0, 0, 0.3))
 	return mesh.finish()
 
@@ -105,8 +125,14 @@ static func _pigeon() -> ArrayMesh:
 	mesh.box(Vector3(-0.3, 0.26, 0), Vector3(0.16, 0.05, 0.2), PIGEON_GREY.darkened(0.2),
 		Vector3(0, 0, 0.35))
 	for side: float in [-1.0, 1.0]:
-		mesh.ellipsoid(Vector3(0.24, 0.4, 0.07 * side), Vector3(0.04, 0.04, 0.02), Art.INK, 6)
+		mesh.ellipsoid(Vector3(0.228, 0.391, 0.065 * side), Vector3(0.063, 0.068, 0.029), BEARD, 10)
+		mesh.ellipsoid(Vector3(0.234, 0.391, 0.078 * side), Vector3(0.038, 0.048, 0.021), Art.INK, 8)
+		mesh.ellipsoid(Vector3(-0.09, 0.21, side * 0.12), Vector3(0.36, 0.18, 0.085),
+			PIGEON_GREY.darkened(0.25), 12)
+		mesh.ellipsoid(Vector3(-0.11, 0.224, side * 0.154), Vector3(0.20, 0.038, 0.025),
+			PIGEON_NECK, 10)
 		mesh.cylinder(Vector3(0.0, 0.04, 0.06 * side), 0.015, 0.09, BEAK, Vector3.ZERO, 6)
+		mesh.ellipsoid(Vector3(0.025, 0.015, side * 0.061), Vector3(0.10, 0.027, 0.043), BEAK, 8)
 	return mesh.finish()
 
 
@@ -118,4 +144,10 @@ static func _gnome() -> ArrayMesh:
 	# The pointed hat is why a gnome can't be stomped; it has to read at a glance.
 	mesh.cylinder(Vector3(0, 0.6, 0), 0.13, 0.36, GNOME_HAT, Vector3.ZERO, 14, 0.0)
 	mesh.ellipsoid(Vector3(0.1, 0.38, 0), Vector3(0.05, 0.05, 0.05), Color("d98a73"), 8)
+	for side: float in [-1.0, 1.0]:
+		mesh.ellipsoid(Vector3(0.087, 0.401, 0.055 * side), Vector3.ONE * 0.054, BEARD, 8)
+		mesh.ellipsoid(Vector3(0.104, 0.40, 0.066 * side), Vector3.ONE * 0.035, Art.INK, 8)
+		mesh.ellipsoid(Vector3(0, 0.25, side * 0.128), Vector3(0.10, 0.15, 0.10), GNOME_COAT, 8)
+		mesh.ellipsoid(Vector3(0.026, 0.18, side * 0.143), Vector3.ONE * 0.071, SKIN, 8)
+		mesh.ellipsoid(Vector3(0.075, 0.038, side * 0.10), Vector3(0.20, 0.073, 0.12), Art.INK, 8)
 	return mesh.finish()

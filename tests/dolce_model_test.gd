@@ -28,6 +28,7 @@ func _run() -> void:
 	_test_pose_for()
 	_test_size()
 	_test_poses_differ()
+	_test_expression_swaps()
 	_test_reduced_motion()
 	_test_full_shape()
 	_test_blink_and_tumble()
@@ -49,6 +50,28 @@ func _model() -> DolceModel:
 	var model := DolceModel.new()
 	get_root().add_child(model)
 	return model
+
+
+func _test_expression_swaps() -> void:
+	var model := _model()
+	var state := _state()
+	var face := model.get_node("Rig/Torso/Head/HeadMesh") as MeshInstance3D
+	var idle := face.mesh
+	var material := face.material_override
+	model.react("eat")
+	model.present(state, 0.0, true)
+	var happy := face.mesh
+	model.present(state, 0.3, true)
+	_expect(happy != idle and face.mesh == idle, "Her treat smile must end with the reaction.")
+	state.grounded = false
+	state.velocity.y = 600.0
+	model.present(state, 0.0, true)
+	_expect(face.mesh != idle and face.mesh != happy, "Falling calls for a wide-eyed face.")
+	model.set_victory(true)
+	model.present(state, 0.0, true)
+	_expect(face.mesh == happy and face.material_override == material,
+		"Victory reuses the happy portrait without replacing her fade material.")
+	model.free()
 
 
 func _test_parts() -> void:

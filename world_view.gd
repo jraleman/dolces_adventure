@@ -448,7 +448,7 @@ func _present_pests() -> void:
 			var body := MeshInstance3D.new()
 			body.name = "%s_%d" % [pest["kind"], id]
 			body.mesh = PestModels.mesh_for(pest["kind"])
-			body.material_override = _finish
+			body.material_override = PestModels.finish_for(pest["kind"], _finish)
 			world.add_child(body)
 			_pests[id] = body
 		var node := _pests[id]
