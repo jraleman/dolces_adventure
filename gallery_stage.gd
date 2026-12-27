@@ -14,7 +14,7 @@ const DolceModel = preload("res://games/dolces_adventure/world/dolce_model.gd")
 const PestModels = preload("res://games/dolces_adventure/world/pest_models.gd")
 const FoodModels = preload("res://games/dolces_adventure/world/food_models.gd")
 const BiomeProps = preload("res://games/dolces_adventure/world/biome_props.gd")
-const MeshBuilder = preload("res://games/dolces_adventure/world/mesh_builder.gd")
+const MeshBuilder = preload("res://scripts/mesh_builder.gd")
 const Art = preload("res://games/dolces_adventure/dolce_art.gd")
 const State = preload("res://games/dolces_adventure/run_state.gd")
 const Grid = preload("res://games/dolces_adventure/tile_grid.gd")
@@ -40,6 +40,8 @@ var _built: Dictionary[String, Node3D] = {}
 var _exhibit: Node3D
 var _focus := Vector3.ZERO
 var _radius := 0.5
+## Where the exhibit on show opens, off the shared front three-quarter.
+var _opening_yaw := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
 var _zoom := 1.0
@@ -72,11 +74,10 @@ func configure(exhibit: Dictionary) -> void:
 		_built[id] = built
 	_exhibit = _built[id]
 	_exhibit.visible = true
+	_opening_yaw = float(exhibit.get("yaw", 0.0))
 	if id in [Options.EXHIBIT_DOLCE, Options.EXHIBIT_DOLCE_FULL]:
 		_dress(_exhibit as DolceModel)
-	var box := Studio.bounds(_set["stage"], _exhibit)
-	_focus = box.get_center()
-	_radius = maxf(box.size.length() * 0.5, 0.05)
+	_measure()
 	_apply_camera()
 
 
@@ -109,7 +110,7 @@ static func build(id: String) -> Node3D:
 		return dolce
 	var holder := Node3D.new()
 	holder.name = id.to_pascal_case()
-	var finish := Art.material()
+	var finish := Art.toy_material()
 	if id in PESTS:
 		_add(holder, PestModels.mesh_for(id), PestModels.finish_for(id, finish))
 	elif id == "lunchbox":
@@ -122,7 +123,7 @@ static func build(id: String) -> Node3D:
 		_add(holder, FoodModels.mesh_for(State.GOLDEN_BONE), finish)
 	elif id == Options.EXHIBIT_FOOD_TRUCK:
 		var truck := BiomeProps.goal_mesh(ChunkLibrary.Biome.BACKYARD)
-		_add(holder, truck["lit"], finish)
+		_add(holder, truck["lit"], Art.material())
 		_add(holder, truck["glow"], Art.glow_material())
 	else:
 		holder.free()
@@ -149,11 +150,24 @@ func _dress(dolce: DolceModel) -> void:
 	)
 
 
+## The middle of what the exhibit really fills, and how far it reaches from
+## there, so it clears the case however it is turned.
+func _measure() -> void:
+	var points := Studio.outline(_set["stage"], _exhibit)
+	var box := AABB() if points.is_empty() else AABB(points[0], Vector3.ZERO)
+	for point in points:
+		box = box.expand(point)
+	_focus = box.get_center()
+	_radius = 0.05
+	for point in points:
+		_radius = maxf(_radius, _focus.distance_to(point))
+
+
 func _apply_camera() -> void:
 	if _set.is_empty() or _exhibit == null or size.x < 1.0 or size.y < 1.0:
 		return
 	var camera: Camera3D = _set["camera"]
-	var yaw := BASE_YAW + _yaw
+	var yaw := BASE_YAW + _opening_yaw + _yaw
 	var pitch := clampf(BASE_PITCH + _pitch, -PITCH_LIMIT, PITCH_LIMIT)
 	var half := deg_to_rad(FIELD_OF_VIEW) * 0.5
 	var aspect := minf(size.x / size.y, 1.0)

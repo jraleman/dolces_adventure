@@ -28,6 +28,9 @@ const DOUBLE_TAP_SECONDS := 0.3
 const BUTTON_SIZE := Vector2(104, 92)
 const JUMP_SIZE := Vector2(150, 112)
 const EDGE_MARGIN := 16.0
+## How much of a button's height its corners take: round, but not a circle, so
+## the whole target still looks like the target.
+const ROUNDING := 0.34
 
 const TITLES := {
 	Options.LEFT: "Move left", Options.RIGHT: "Move right (tap twice and hold to run)",
@@ -63,13 +66,33 @@ func _ready() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.tooltip_text = TITLES[action]
 		button.accessibility_name = TITLES[action]
-		button.modulate = Color(1, 1, 1, 0.82)
+		_dress(button)
 		button.button_down.connect(_mouse_down.bind(action))
 		button.button_up.connect(_mouse_up)
 		add_child(button)
 		buttons[action] = button
 	_build_auto_run_hint()
 	fit(Vector2(1280, 720), 1.0)
+
+
+## Soft plum glass with a blossom rim, so the ground shows through, and her pink
+## under a thumb. Painted here rather than inherited, so it is the same in a
+## collection as in her own build.
+func _dress(button: Button) -> void:
+	var paints := {
+		"normal": [Color(Art.PLUM, 0.52), Color(Art.BLOSSOM, 0.75)],
+		"pressed": [Color(Art.PINK, 0.88), Art.CREAM],
+		"disabled": [Color(Art.PLUM, 0.28), Color(Art.BLOSSOM, 0.3)],
+	}
+	paints["hover"] = paints["normal"]
+	paints["hover_pressed"] = paints["pressed"]
+	for state: String in paints:
+		var style := StyleBoxFlat.new()
+		style.bg_color = paints[state][0]
+		style.border_color = paints[state][1]
+		style.set_border_width_all(2)
+		button.add_theme_stylebox_override(state, style)
+		button.add_theme_color_override("icon_%s_color" % state, Art.CREAM)
 
 
 func _build_auto_run_hint() -> void:
@@ -79,8 +102,8 @@ func _build_auto_run_hint() -> void:
 		"Auto-run moves Dolce right for you. Left brakes; Jump still works normally."
 	)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Art.INK, 0.9)
-	style.set_corner_radius_all(10)
+	style.bg_color = Color(Art.PLUM, 0.94)
+	style.set_corner_radius_all(16)
 	_auto_run_hint.add_theme_stylebox_override("panel", style)
 	add_child(_auto_run_hint)
 	var row := HBoxContainer.new()
@@ -134,6 +157,9 @@ func fit(area: Vector2, readability: float) -> void:
 	buttons[Options.JUMP].position = area - jump - Vector2.ONE * margin
 	for button: Button in buttons.values():
 		button.add_theme_constant_override("icon_max_width", roundi(button.size.y * 0.5))
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			(button.get_theme_stylebox(state) as StyleBoxFlat).set_corner_radius_all(
+				roundi(button.size.y * ROUNDING))
 	for label: Control in [_hint_label, _auto_run_button, _dismiss_button]:
 		label.add_theme_font_size_override("font_size", roundi(20 * readability))
 	for button: Button in [_auto_run_button, _dismiss_button]:

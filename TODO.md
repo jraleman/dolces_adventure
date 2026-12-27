@@ -17,7 +17,8 @@ are deferred. The detailed manual/device checks below have no supplied test
 matrix; do not treat general owner acceptance as evidence they were performed.
 
 **v2 is implemented in source:** Daily UTC (§5.6), Hills (§5.7), human
-hot-seat turns (§5.8), optional Chase (§8) and original music (§9.6).
+hot-seat turns (§5.8), optional Chase (§8), original music (§9.6), an art pass
+and a plush pass (§7).
 All 14 game and 15 framework suites pass on Godot 4.7.2. V1 binaries remain
 frozen; v2 has not been packaged or owner-accepted.
 
@@ -49,6 +50,8 @@ Don't start work that depends on an unanswered one.
 - [x] **Dolce's real look** (§13.1) — the owner approved the current
       procedural fawn/cream look, upright ears and curled tail for v1.
       Reference photos are optional later recolour/shape work, not a blocker.
+      Replaced on 2026-12-27 for v2: a female chihuahua-pug mix in a pink collar
+      or harness, and cute (V2 phase 4 below).
 - [x] **Store currency name** (§13.5) — **Treats** (owner decision).
 - [x] **Treats payout** — `score / 100` plus 3 per run, plus 20 for clearing
       a stage; no win bonus, no cap (owner decision; DESIGN §9.2).
@@ -410,7 +413,8 @@ on.
 ## Milestone 7 — Shell features (§7.3, §9.1–§9.4)
 
 - [x] Store (§9.2): Treats; collar, hat and neck slots (hat and neck can be
-      empty); eleven items, the red collar the free default, three gated by
+      empty); eleven items, the red collar the free default (since v2 phase 4 the
+      pink harness is, with a pink collar free beside it), three gated by
       achievements; worn in the run, on the plinth, on the share card and in
       the gallery (`world/outfit_models.gd`); `store_preview.tscn` draws once
       per card.
@@ -426,7 +430,7 @@ on.
       the victory sit beside a Big Burger; the shell's card carries the
       distance or clear-time headline, burgers, score and QR.
 - [x] One portrait set, `world/studio.gd`, for the store, plinth, gallery and
-      share card: daylight rig, camera framed from measured bounds.
+      share card: daylight rig, camera framed from the subject's measured outline.
 - [x] `GameTheme` (§7.3) + `assets/game-icon.png` captured from the model
       (`capture_art.gd --only=icon`).
 - [x] `intro.tscn` — the four story cards (§1).
@@ -597,3 +601,87 @@ on.
       establish comfort, listening quality or hardware-specific behavior.
 - [ ] Separately versioned v2 package and release QA; never overwrite v1's
       existing output directory/version.
+
+## V2 phase 3 — Art pass (§7)
+
+Owner decisions: keep the fawn/cream coat, red collar and proportions; this
+sculpt and face in the collection's character ink, with matte scenery; a
+slightly closer camera (about 15 tiles across).
+
+- [x] `mesh_builder.gd`: sculpted, swept and lathed shapes, raised lettering,
+      light halos, prefab stamping and trimming to the run's sightlines.
+- [x] Dolce resculpted in `dolce_parts.gd`: one-piece body, shaped legs and
+      toes, cupped ears, curled tail, eyes that blink; a Full shape that
+      changes her outline. All collars, hats, bandanas and the cape rebuilt.
+- [x] Calm, happy and alarmed faces, and the shared ink on the whole cast, with
+      a game-owned fading variant for the i-frame pulse.
+- [x] The corner bakery, rebuilt as the Backyard's landmark.
+- [x] Every pest and food rebuilt to its hit box, still told apart by outline.
+- [x] Ground per biome, with its drawn top exactly at the physical surface
+      (v1 drew it 10 cm higher, burying her paws); ponds, sea and roadworks in
+      the pits, and the gap behind a course's first tile drawn as a gap.
+- [x] Props, lettered gates, food trucks, two parallax layers, clouds, sky,
+      haze, night lamps and a hero light. The old Park crowns no longer float.
+- [x] Full-colour HUD icons, a lawn for the share card, and new level stills,
+      game icon, cover and tutorial clip.
+- [x] `dolce_world_test.gd`. Physics, chunks, stage lists, records and the
+      validator are unchanged.
+- [x] **Test gate:** 15 game + 15 framework suites pass on Godot 4.7.2, and the
+      complete scene passes under Chase. Four framework suites ran without Dead
+      Metal Jam, whose MIDI code aborts on the test laptop with or without this
+      change.
+- [ ] Owner review of the new look, on real phones as well as a desktop.
+      A streamed view holds 212k-292k vertices against v1's 15k-28k. Only one
+      laptop (Intel UHD 620) has been measured, so phones need a real check.
+
+## V2 phase 4 — Plush pass (§7)
+
+Owner decisions on 2026-12-27: Dolce is a female chihuahua-pug mix who wears a
+pink collar or harness, and she is cute. Chosen from the options offered: fawn
+coat with a light face and no mask; ears up, tips folded; plush and chibi
+proportions; and the whole game as the scope, with courses and controls the same.
+
+- [x] Dolce resculpted: big round head, large dark eyes with lashes, short
+      muzzle, folded ears, stubby legs, round body, blush and a peek of tongue.
+      Drawn at 1.6 times life size and turned towards the player.
+- [x] She fits where her hit box does: ears fold, then she squashes, under a low
+      tile or a Lunchbox. A run that ends in mid-air sets her gently down.
+- [x] Pink harness (`dolce_harness_pink`) as the free default, and a free pink
+      collar. The red collar stays free, and a save that wears it keeps it.
+      Every collar, hat, bandana and the cape refitted to her new shape.
+- [x] Sweeter biome palettes with cherry trees in blossom. The vivid pink is
+      kept for Dolce, her things, her hearts and her menus.
+- [x] Sparkles for food, stomps and Full; hearts only for a heart gained or a
+      stage cleared. They fan out so they never cover each other or her face.
+- [x] Pink hearts, plum HUD pill, hot-seat card, tip and touch buttons, and
+      `ui/menu_skin.tres` for this game's menus, handed on to the results, the
+      pause menu and what opens from it.
+- [x] On a short screen the camera leaves room for her at her tallest under the
+      counters.
+- [x] Portraits framed on her measured outline instead of the boxes round her
+      parts; share card, gallery and store cards recomposed.
+- [x] New cover, icon, level stills (closer, so she is legible) and tutorial clip.
+- [x] **Test gate:** Godot 4.7.2 on Linux, 2026-12-27. All 15 framework suites
+      pass (four of them without Dead Metal Jam, whose MIDI code aborts on that
+      machine) and all 15 game suites. The scene suite ran in parts, headless,
+      under Side and Chase. Endless, the five stage clears and Daily UTC end
+      exactly as they did before the pass.
+- [x] The sculpting tool moved, later the same day, from `world/mesh_builder.gd`
+      to the host's `scripts/mesh_builder.gd`, so every game can share it. The 440
+      different meshes built to check it are byte for byte what they were. All 16
+      framework suites (the same four without Dead Metal Jam) and all 15 game
+      suites pass again, run the same way.
+- [x] **Fixed a bug older than this pass: a pit fall could respawn her in the
+      wrong place.** `_fall_in_pit()` put her on the safe point, but `gameplay.gd`
+      let go of the camera's left limit only after the frame's physics steps, and
+      at 60 fps there are two. When a step followed the fall, the old limit shoved
+      her up to 16 m along the course, sometimes into a solid block she could not
+      leave. Now `_fall_in_pit()` lets go of the limit itself. In simulated falls
+      at 60 fps, 41% were shoved before (646 of 1,589) and none are now, nor at 15
+      to 144 fps, on portrait and ultrawide screens or on the Hills.
+      `dolce_rules_test.gd` covers it, and the whole scene suite passes in a real
+      1280×720 window, where the endless playthrough used to get stuck.
+- [ ] Owner review of the new look: the harness as default, how large she is
+      drawn, how far she turns to the player, and the pink menus.
+- [ ] The website's copy of the cover lives outside this repository and still
+      shows the previous Dolce.

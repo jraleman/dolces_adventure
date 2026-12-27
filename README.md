@@ -6,6 +6,12 @@ locally; it has not been signed, tagged or published.
 
 **v2 source development:** Daily UTC, Hills, two/three-human hot-seat turns,
 an optional Chase camera and original background music are implemented.
+A v2 art pass resculpted Dolce, the pests, food and outfits, and rebuilt the
+ground, scenery, sky, lighting and HUD icons, with a slightly closer camera.
+A plush pass then redrew Dolce as the chihuahua-pug mix she is: a big round head,
+large dark eyes, ears that fold at the tips and a pink harness, in sweeter worlds,
+with pink hearts, sparkles and menus to match.
+Physics, courses, controls and records did not change in either.
 The accepted v1 EXE/PCK/ZIP remain frozen; no v2 package or owner acceptance
 is claimed.
 
@@ -56,7 +62,9 @@ a heart. A Big Burger makes her Full, absorbing one pest hit. A Golden Bone
 restores a heart. Pits cost a heart unless Kind pits protects a Full Dolce.
 Losing the last heart ends the attempt.
 
-Runs pay Treats for cosmetic collars, hats and bandanas: score / 100,
+Dolce wears a pink harness unless you change it; a pink and a red collar are
+free beside it. A save that already wears the red collar keeps it.
+Runs pay Treats for more cosmetic collars, hats and bandanas: score / 100,
 rounded to whole Treats, plus three for playing and twenty for a clear. A hot-seat match
 pays once after its final turn, using the best score and one clear bonus if
 anyone cleared. Every seat contributes its own achievements and bests.
@@ -131,7 +139,7 @@ foreach ($test in $tests) {
 }
 ```
 
-There are fourteen game suites: thirteen headless and `dolce_view_test.gd`,
+There are fifteen game suites: fourteen headless and `dolce_view_test.gd`,
 which needs a real window: omit `--headless`. It checks rendered visibility,
 portrait/landscape phones,
 tablet, ultrawide, large UI, long scores, Full, captions and airborne poses
@@ -140,13 +148,24 @@ widest authored pit must draw visible pixels before take-off on small phones.
 It can save screenshots with `--dolce-view-captures=<absolute directory>`.
 Daily UTC's full date remains visible and readable at 14 physical pixels
 on the smallest phone layouts, even when the short header hides its title.
-Run the host's fifteen framework suites with `--game=all` before closing a
+Run the host's sixteen framework suites with `--game=all` before closing a
 milestone. Exact suite commands are in [AGENTS.md](AGENTS.md).
 
-The current regression pass used **Godot 4.7.2**: all fourteen game suites and
-fifteen framework suites exited 0. Two host suites (`lives_mode_test` and
-`single_game_test`) reported unrelated shared-UI and Chicken Pit audio
-resources in use at shutdown.
+The current regression pass, on the plush pass, used **Godot 4.7.2** on Linux:
+all sixteen framework suites and all fifteen game suites pass, `dolce_view_test`
+both in a collection and as this game alone. The scene suite takes about fifteen
+minutes on that machine, so its checks ran as separate processes, headless and in
+a real 1280×720 window, under Side and Chase. Four framework suites
+(`accessibility_test`, `game_shell_test`, `lives_mode_test` and
+`visual_effects_test`) ran without Dead Metal Jam, whose MIDI code aborts there
+with or without this pass.
+
+**Run the scene suite in a real window too** after changing the camera, the left
+boundary or pit respawns. Headless runs have no playfield to give the camera an
+edge, so they missed a bug that shoved Dolce off her safe ground, sometimes into
+a solid block (`TODO.md`, V2 phase 4). Give a windowed suite the screen to
+itself: the run pauses when it loses focus.
+
 The scene suite drives **all five full stages** through normal input actions,
 with three hearts and no hits or pit recoveries, checking results, Treats,
 saved clear times and sequential unlocks from fresh progression. Seed 42
@@ -170,8 +189,8 @@ Hills seed 42 reaches **2,461 m** across all five biomes, with **351 burgers**
 and **36 stomps**, ending through real collisions. The hot-seat suite plays
 three-player Daily UTC across midnight, two-player Hills and tied Stage 1
 clears; it checks release gates, fresh retries, ranking, records, one payout
-and per-turn outfits. The complete-scene suite also passes in a real window
-with `--dolce-test-chase`, reproducing the same full-course results as Side.
+and per-turn outfits. The complete-scene suite also passed in a real window
+with `--dolce-test-chase` then, reproducing the same full-course results as Side.
 Audio tests check the original loop's deterministic PCM, level and seam;
 speaker/listening QA remains separate. New scripts pass format checks, with
 no introduced lint diagnostics (26 existing diagnostics across the edited
@@ -213,6 +232,10 @@ by the source regression pass.
 
 ## Art, saves and QA evidence
 
+`dolce_world_test.gd` guards the scenery: turf drawn exactly at the physical
+surface, nothing standing in the running lane, gaps that look like gaps, and
+the vertex budget per chunk.
+
 Models, scenery, synthesized cues and music are original and procedural.
 The model is node-free at 120 Hz; the 3D view cannot change physics. New chunks must pass
 the fairness validator, not loosen it.
@@ -232,10 +255,11 @@ Stage 1, the HUD or tutorial captions, run the host's recorder:
 .\tools\record_tutorials.ps1 -Godot $godot -Games dolces_adventure -Variants solo -Quality 6
 ```
 
-The walkthrough is a real 27-second Stage 1 run, with a poster at six seconds.
+The walkthrough is a real Stage 1 run of about 27 seconds; the host's recorder
+picks and crops its poster.
 See [DESIGN.md](DESIGN.md) for the rules and [TODO.md](TODO.md) for progress.
-The owner approved the current procedural art for v1; reference photos are
-optional later work. On **2026-11-01**, the owner accepted gameplay:
+The owner approved v1's procedural art, then chose her plush redesign (DESIGN
+§13.1), which awaits its own review. On **2026-11-01**, the owner accepted gameplay:
 "It plays nicely and all is good", then approved local v1 release finalization.
 A detailed human full-course, physical-device or speaker test matrix was not
 supplied; the acceptance and automated checks do not claim those measurements.

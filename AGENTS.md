@@ -14,7 +14,7 @@ overrides anything here.
 Read `DESIGN.md` before changing mechanics, and `TODO.md` for what is built,
 what is next and which owner decisions are still open. The game is a
 side-scrolling endless run (plus Daily UTC, Hills and one fixed stage per biome)
-for a small chihuahua mix, solo or in two/three-human hot-seat turns: run,
+for a small chihuahua-pug mix, solo or in two/three-human hot-seat turns: run,
 variable-height jump, stomp pests, eat burgers, go as far as you can. It copies
 Cube Trials' *structure*: a node-free model in a real 3D world inside an
 isolated `SubViewport`, under the shared 2D `GameShell`.
@@ -43,22 +43,29 @@ Only what exists so far. `DESIGN.md` §6 is the target layout.
 | `world_view.gd` | Isolated `SubViewport`, Side/Chase camera and canonical bound, one mesh per chunk |
 | `dolce_art.gd` | Palette, `WORLD_SCALE`, `world_point()`, materials |
 | `world/dolce_model.gd` | Dolce's procedural rig: one pivot per part, `pose_for(state)`, reactions |
-| `world/paw_particles.gd` | One 64-slot pool of dust, crumbs and feathers; off under reduced motion |
+| `world/paw_particles.gd` | One 64-slot pool of dust, crumbs, feathers, sparkles and hearts; off under reduced motion |
 | `dolce_audio.gd` | Cues/captions and an original PCM music loop on the shared Music bus |
 | `world/pest_models.gd`, `world/food_models.gd` | Pests, each biome's food flavour, Lunchboxes |
 | `world/outfit_models.gd` | Store cosmetics as meshes; colours read from each item's entry |
-| `world/studio.gd` | The lit `SubViewport` set every portrait uses, and bounds-based framing |
+| `world/studio.gd` | The lit `SubViewport` set every portrait uses, framed on the subject's own outline |
+| `ui/menu_skin.tres` | Her menus' paint over the shared theme: buttons, setup rows, tabs, popups; `gameplay.gd` hands it on to the shell's canvas layer |
 | `store_preview.gd` / `.tscn` | Dolce wearing one store item; draws once per card |
 | `character_preview.gd` / `.tscn` | Dolce on the setup plinth in her equipped outfit |
 | `gallery_stage.gd` / `.tscn` | The Gallery turntable: `configure`, `set_view`, `set_auto_spin` |
 | `share_art.gd` / `.tscn` | Share-card portrait: victory sit, payload outfit, Big Burger |
 | `intro.tscn` | The four story cards, inheriting the framework intro |
-| `world/biome_props.gd` | Per-biome palettes, props, gate signs and the parallax backdrop |
+| `world/dolce_parts.gd` | Her sculpted part meshes and three expressions; the rig in `dolce_model.gd` poses them |
+| `world/dolce_ink.gdshader` | The host's character ink plus opacity, worn only during the i-frame pulse |
+| `world/terrain_models.gd` | The ground per biome: faces, caps, slopes, platforms, pits and water |
+| `world/biome_props.gd` | Per-biome palettes, props, gate signs and the finish; `{lit, glow, halo}` meshes |
+| `world/greenery.gd` | Trees, bushes, flowers and the share card's lawn, shared as prefabs |
+| `world/backdrops.gd` | Clouds, far and middle parallax layers per biome |
+| `world/run_sky.gd` | The run's own sky quad: gradient, sun or moon, stars |
 | `tools/capture_art.gd` | Dev-only: renders `assets/levels/` stills and `assets/game-icon.png` (needs a window) |
 | `tools/tutorial_driver.gd` | Dev-only: Stage 1 autopilot and captions for the walkthrough clip |
 | `assets/video` | `tutorial.ogv` and its poster, recorded from the driver |
-| `assets/icons` | Original white-stroke HUD and touch SVGs |
-| `world/mesh_builder.gd`, `world/daylight.gd` | Adapted copies of Cube Trials' batching and sun rig |
+| `assets/icons` | Original SVGs: full-colour HUD status icons, white-stroke touch buttons |
+| `world/daylight.gd` | The sun rig (began as a Cube Trials copy) |
 | `tests` | Standalone Godot `SceneTree` regression scripts |
 
 ## Commands
@@ -76,6 +83,7 @@ godot --headless --path . --script res://games/dolces_adventure/tests/dolce_reco
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_chunks_test.gd -- --game=all
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_stream_test.gd -- --game=all
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_model_test.gd -- --game=all
+godot --headless --path . --script res://games/dolces_adventure/tests/dolce_world_test.gd -- --game=all
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_audio_test.gd -- --game=all
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_stages_test.gd -- --game=all
 godot --headless --path . --script res://games/dolces_adventure/tests/dolce_controls_test.gd -- --game=all
@@ -91,11 +99,12 @@ godot --path . --script res://games/dolces_adventure/tools/capture_art.gd -- --o
 
 Re-run `capture_art.gd` after changing a gate chunk, a biome's palette or its
 props, so the level selector's stills match the game, and with `--only=icon`
-after changing Dolce's head or the burger. Re-record the walkthrough clip
+after changing Dolce or the burger. The cover is staged in
+`tools/cover_art.gd` and rendered by the host's `tools/render_covers.gd`. Re-record the walkthrough clip
 after changing Stage 1, the HUD or the tutorial captions, using the host's
 `tools\record_tutorials.ps1 -Godot <exe> -Games dolces_adventure -Variants solo -Quality 6`.
 
-There are 14 game suites: 13 headless plus the rendered view suite. The extra
+There are 15 game suites: 14 headless plus the rendered view suite. The extra
 `--dolce-test-chase` command reruns the complete-scene suite under Chase.
 The scene, hot-seat and view suites snapshot `store.cfg`, `achievements.cfg`,
 `settings.cfg` and `dolces_adventure.cfg` and put them back, including Settings'
@@ -136,16 +145,19 @@ The physics suite prints the measured jump limits. If a `run_state.gd`
 constant changes, those numbers change, and so does what the chunk validator
 accepts.
 
-Run tests one at a time: framework tests share `user://`. Run the host's 15
+Run tests one at a time: framework tests share `user://`. Run the host's 16
 framework suites with `--game=all` before calling a milestone done. They sweep
 every game in the catalog, so this one is covered as soon as `game.gd` exists.
 
 ## Framework boundary
 
 - Extend `GameShell`; do not build parallel menus, pause, results or scorecards.
-- No game-to-game dependency. Copy and adapt Cube Trials helpers
-  (`mesh_builder.gd`, `daylight.gd`) into this folder; never preload a path
-  under `res://games/cube_trials/`.
+- No game-to-game dependency: never preload a path under another game's folder.
+  Copy and adapt a helper into this one, as `daylight.gd` was from Cube Trials.
+- Batching, sculpting and trimming come from the host's
+  `res://scripts/mesh_builder.gd`, which every game shares. A change there
+  reaches them all, so keep what only Dolce needs in this folder, and run the
+  host's `mesh_tools_test.gd` after touching it.
 - Load game scripts by path with `preload` constants. Avoid `class_name`, so
   nothing here needs an `--import` to resolve and no global name collides.
 - The manifest sets `uses_shell_round_rules = false`: the run ends when Dolce
@@ -171,7 +183,27 @@ every game in the catalog, so this one is covered as soon as `game.gd` exists.
 - Terrain comes only from hand-authored chunks that pass
   `chunk_library.validate()`, never from free noise. The validator is pillar 2
   ("always fair") as code; widen a chunk, not the validator.
-- The camera only scrolls forward. One jump per ground contact; no double jump.
+- Only the cast wears ink: Dolce, her outfit and the animal pests and gnome use
+  the host's `scripts/miniature_detail.gd` ink. Scenery, food, the robo-vac and
+  the hot sauce stay matte, so the cast stands out (`PestModels.finish_for()`).
+- The vivid pink (`Art.PINK`) is hers: Dolce, her kennel and ball, her hearts and
+  her menus. Scenery that wants pink wears `Art.PETAL`, so she stands out in every
+  biome. Hearts are her lives, so heart particles mean one gained or a clear.
+- She is drawn at 1.6 times her hit box's scale and turned towards the player.
+  `dolce_model.gd` folds her ears and squashes her under a low block instead;
+  never answer a clipping ear by touching `BODY_SIZE` or a chunk.
+- A collar or harness is always worn. `HARNESS_PINK` must stay the first default
+  in `STORE_ITEMS`: that is what an empty slot and an unknown id fall back to.
+- Terrain and props are visual, but honest: a tile's drawn top is its physical
+  surface, nothing stands in her lane, and a gap never looks like ground.
+- Scenery is stamped from prefabs and trimmed to `Art.SIGHTLINES`. If a camera
+  or the sun's path moves, move those with it, or holes will show. Portraits
+  and the gallery turn, so they use untrimmed prefabs. A new prefab that a
+  later biome needs belongs in that module's `warm_up()`.
+- The camera only scrolls forward. Only a pit respawn lets go of its edge, and
+  `_fall_in_pit()` does that itself: more steps can follow in the same frame, and
+  the old edge would shove her off safe ground.
+- One jump per ground contact; no double jump.
 - Side is default; optional Chase is view-only. Both share Side's canonical
   physical left boundary. Read the camera enum with `Settings.tunable_choice()`.
 - Solid diagonal tiles belong only to the Hills pool. Ordinary/Daily streams
@@ -199,11 +231,12 @@ every game in the catalog, so this one is covered as soon as `game.gd` exists.
 
 A new run event that makes a sound decides its caption in
 `DolceAudio.cue_for()`, and `dolce_audio_test.gd` lists the events that must
-have one. Dolce's look lives in `dolce_art.gd` (coat colours) and
-`world/dolce_model.gd` (shapes); photos of the real dog may still change it.
+have one. Dolce's look lives in `dolce_art.gd` (coat colours), `world/dolce_parts.gd`
+(shapes and faces) and `world/dolce_model.gd` (proportions and poses). The owner
+chose it (DESIGN §13.1); photos of the real dog may still change it.
 
-Reduced motion removes ear flop, tail wag, squash, camera easing and parallax
-drift, but jump, fall and run must stay distinguishable. Intense effects off
+Reduced motion removes ear flop, tail wag, blinking, squash, the somersault, HUD
+hops, camera easing and cloud drift, but jump, fall and run must stay distinguishable. Intense effects off
 means no screen shake and no white flashes; the i-frame blink is an opacity
 pulse in either mode. Pests differ by silhouette, never by colour alone, and
 the Full state changes both the model's shape and a HUD icon. Every meaningful

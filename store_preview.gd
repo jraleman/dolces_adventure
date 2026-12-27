@@ -3,8 +3,8 @@ extends Control
 ## The picture on a store card: Dolce herself, wearing the item that card sells.
 ##
 ## The store asks for this by path (`GameManifest.store_preview_scene_path`) and
-## hands it the item, so the framework never learns what a chihuahua mix looks
-## like. She is the same rig the run uses, dressed through the same
+## hands it the item, so the framework never learns what a chihuahua-pug mix
+## looks like. She is the same rig the run uses, dressed through the same
 ## `set_outfit()` call, so the shelf cannot promise a look the run then fails
 ## to deliver. Still on purpose: a shelf is for comparing at a glance, and a
 ## card that moved would leave reduced motion something to switch off.
@@ -58,10 +58,10 @@ func set_preview_running(_running: bool) -> void:
 
 
 func _show() -> void:
-	var id := str(_item.get("id", Options.COLLAR_RED))
+	var id := str(_item.get("id", Options.HARNESS_PINK))
 	var kind := str(_item.get("kind", Options.COLLAR_KIND))
 	_dress(
-		id if kind == Options.COLLAR_KIND else Options.COLLAR_RED,
+		id if kind == Options.COLLAR_KIND else Options.HARNESS_PINK,
 		id if kind == Options.HAT_KIND else "",
 		id if kind == Options.BANDANA_KIND else "",
 	)
@@ -75,8 +75,8 @@ func _dress(collar: String, hat: String, neck: String) -> void:
 func _reframe() -> void:
 	if _dolce == null or size.x < 1.0 or size.y < 1.0:
 		return
-	var box := Studio.bounds(_set["stage"], _dolce)
-	Studio.frame(_set["camera"], box, _lens(), FIELD_OF_VIEW, size.x / size.y, _margin())
+	Studio.frame(_set["camera"], Studio.outline(_set["stage"], _dolce), _lens(),
+		FIELD_OF_VIEW, size.x / size.y, _margin())
 	_request_draw()
 
 

@@ -227,7 +227,7 @@ const CHARACTER_ID := "dolce"
 const CHARACTERS: Array[Dictionary] = [
 	{
 		"id": CHARACTER_ID, "title": "Dolce",
-		"description": "A small, cheerful chihuahua mix with a very big appetite.",
+		"description": "A small, cheerful chihuahua-pug mix with a very big appetite.",
 	},
 ]
 
@@ -254,6 +254,9 @@ const COLLAR_SLOT := "dolce_collar"
 const HAT_SLOT := "dolce_hat"
 const BANDANA_SLOT := "dolce_bandana"
 
+## Save keys in `user://store.cfg`, permanent once shipped, like every id below.
+const HARNESS_PINK := "dolce_harness_pink"
+const COLLAR_PINK := "dolce_collar_pink"
 const COLLAR_RED := "dolce_collar_red"
 const COLLAR_BLUE := "dolce_collar_blue"
 const COLLAR_SPIKED := "dolce_collar_spiked"
@@ -266,15 +269,15 @@ const BANDANA_KETCHUP := "dolce_bandana_ketchup"
 const BANDANA_MUSTARD := "dolce_bandana_mustard"
 const CAPE_HERO := "dolce_cape_hero"
 
-## A collar is always worn; a hat and a bandana are optional.
+## A harness or a collar is always worn; a hat and a bandana are optional.
 const STORE_SLOTS: Array[Dictionary] = [
 	{
-		"id": COLLAR_SLOT, "kind": COLLAR_KIND, "title": "Collar",
-		"description": "Always on: the red one she came with, or one you buy her.",
+		"id": COLLAR_SLOT, "kind": COLLAR_KIND, "title": "Harness",
+		"description": "Always on: her pink harness, or a collar.",
 	},
 	{
 		"id": HAT_SLOT, "kind": HAT_KIND, "title": "Hat", "empty_title": "No hat",
-		"description": "Sits between her big ears.",
+		"description": "Sits between her folded ears.",
 	},
 	{
 		"id": BANDANA_SLOT, "kind": BANDANA_KIND, "title": "Neck", "empty_title": "Nothing",
@@ -286,24 +289,39 @@ const STORE_SLOTS: Array[Dictionary] = [
 ## and in the gallery, and nothing here changes how she runs or jumps.
 const STORE_ITEMS: Array[Dictionary] = [
 	{
+		"id": HARNESS_PINK, "kind": COLLAR_KIND, "price": 0, "default": true,
+		"title": "Pink Harness", "badge": "PINK", "color": Color("ef6a9b"),
+		"heading": "Harness and collars",
+		"description": "The one she wears out the front door, with a bow on her back.",
+	},
+	{
+		"id": COLLAR_PINK, "kind": COLLAR_KIND, "price": 0, "default": true,
+		"title": "Pink Collar", "badge": "PINK", "color": Color("ef6a9b"),
+		"heading": "Harness and collars",
+		"description": "For days that are too warm for a harness. A tag shaped like a little bun.",
+	},
+	{
 		"id": COLLAR_RED, "kind": COLLAR_KIND, "price": 0, "default": true,
-		"title": "Red Collar", "badge": "RED", "color": Color("c8413a"), "heading": "Collars",
-		"description": "The collar she wore out the front door. A tag shaped like a little bun.",
+		"title": "Red Collar", "badge": "RED", "color": Color("c8413a"),
+		"heading": "Harness and collars",
+		"description": "The same collar in ketchup red.",
 	},
 	{
 		"id": COLLAR_BLUE, "kind": COLLAR_KIND, "price": 60,
-		"title": "Sky Collar", "badge": "SKY", "color": Color("3f86c9"), "heading": "Collars",
+		"title": "Sky Collar", "badge": "SKY", "color": Color("3f86c9"), "heading": "Harness and collars",
 		"description": "Blue as the Backyard's afternoon sky.",
 	},
 	{
 		"id": COLLAR_SPIKED, "kind": COLLAR_KIND, "price": 150,
-		"title": "Spiked Collar", "badge": "SPIKE", "color": Color("2e2a33"), "heading": "Collars",
+		"title": "Spiked Collar", "badge": "SPIKE", "color": Color("2e2a33"),
+		"heading": "Harness and collars",
 		"description": "Studs all round, for a very small, very tough dog.",
 	},
 	{
 		"id": COLLAR_GOLD, "kind": COLLAR_KIND, "price": 300,
 		"requires_achievement": CLEARED_MARKET,
-		"title": "Gold Collar", "badge": "GOLD", "color": Color("f2c14e"), "heading": "Collars",
+		"title": "Gold Collar", "badge": "GOLD", "color": Color("f2c14e"),
+		"heading": "Harness and collars",
 		"description": "For a dog who has run every stage to the last food truck.",
 	},
 	{
@@ -359,12 +377,13 @@ const GALLERY_EXHIBITS: Array[Dictionary] = [
 	{
 		"id": EXHIBIT_DOLCE, "title": "Dolce", "heading": "Dolce", "badge": "DOLCE",
 		"color": Color("d6a26b"),
-		"description": "Big upright ears, a short muzzle and a curled tail, in her equipped outfit.",
-		"facts": ["A rig of rigid parts: head, ears, tail, four legs", "0.6 m nose to tail"],
+		"description": "Round head, big dark eyes and ears that fold at the tips, in her outfit.",
+		"facts": ["A chihuahua-pug mix", "Half a metre, nose to tail", "Tail: curled, always"],
 	},
 	{
 		"id": EXHIBIT_DOLCE_FULL, "title": "Dolce, Full", "heading": "Dolce", "badge": "FULL",
-		"color": Color("f2b33d"),
+		# From her side, because from the front her chest hides her belly.
+		"color": Color("f2b33d"), "yaw": -0.8,
 		"description": "After a Big Burger: rounder, and good for one free hit.",
 		"facts": ["Full is a shape, never just a colour"],
 	},

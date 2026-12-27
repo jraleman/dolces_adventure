@@ -5,12 +5,15 @@ extends RefCounted
 ##
 ## Adapted from Cube Trials' store preview: a `SubViewport` under the card, the
 ## run's own daylight (so a colour is judged in the light it is worn in), and
-## a camera that stands back far enough to fit the subject's measured bounds
-## at whatever size the card is. Measured rather than dialled in, because a
-## hat or a cape changes the bounds.
+## a camera that fits the subject's measured outline at whatever size the card
+## is. Measured rather than dialled in, because a hat or a cape changes it.
 
 const Art = preload("res://games/dolces_adventure/dolce_art.gd")
 const Daylight = preload("res://games/dolces_adventure/world/daylight.gd")
+
+## Enough points per surface that a smooth shape's edge is within a millimetre.
+const OUTLINE_POINTS := 240
+const OUTLINE := &"portrait_outline"
 
 
 ## Builds the set inside `host`: `{viewport, stage, camera, daylight}`. A clear
@@ -40,7 +43,7 @@ static func build(host: Control, clear_background := true, msaa := Viewport.MSAA
 	if clear_background:
 		daylight.environment.background_mode = Environment.BG_CLEAR_COLOR
 	# Nothing here stands on lit ground, so shadows would only cost.
-	daylight.sun.shadow_enabled = false
+	daylight.set_shadows(false)
 	var camera := Camera3D.new()
 	camera.name = "Lens"
 	camera.near = 0.02
@@ -50,46 +53,64 @@ static func build(host: Control, clear_background := true, msaa := Viewport.MSAA
 	return {"viewport": viewport, "stage": stage, "camera": camera, "daylight": daylight}
 
 
-## The subject's real extent in the stage's space, measured off its meshes.
-static func bounds(stage: Node3D, subject: Node3D) -> AABB:
+## The points that decide how big the subject looks, in the stage's space: a
+## sample of every visible mesh's own vertices. Not their boxes, because the box
+## around a turned head is half as big again as the head, and a portrait framed
+## on boxes leaves her small in her own card.
+static func outline(stage: Node3D, subject: Node3D) -> PackedVector3Array:
 	var to_stage := stage.global_transform.affine_inverse()
-	var merged := AABB()
-	var measured := false
-	var parts: Array = subject.find_children("*", "GeometryInstance3D", true, false)
-	if subject is GeometryInstance3D:
+	var points := PackedVector3Array()
+	var parts: Array = subject.find_children("*", "MeshInstance3D", true, false)
+	if subject is MeshInstance3D:
 		parts.append(subject)
-	for node in parts:
-		var instance := node as GeometryInstance3D
-		if instance is MeshInstance3D and (instance as MeshInstance3D).mesh == null:
-			continue
-		var box := (to_stage * instance.global_transform) * instance.get_aabb()
-		merged = box if not measured else merged.merge(box)
-		measured = true
-	return merged
+	for part: MeshInstance3D in parts:
+		if part.mesh != null and part.is_visible_in_tree():
+			points.append_array((to_stage * part.global_transform) * _sample(part.mesh))
+	return points
 
 
-## Stands `camera` back along `lens` until every corner of `box` fits the frame
-## with `margin` to spare, for a frame of `aspect` (width / height).
+## Read back once per mesh and kept with it: a shelf of cards shares her parts.
+static func _sample(mesh: Mesh) -> PackedVector3Array:
+	if mesh.has_meta(OUTLINE):
+		return mesh.get_meta(OUTLINE)
+	var points := PackedVector3Array()
+	for surface in mesh.get_surface_count():
+		var vertices: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		var step := maxi(1, vertices.size() / OUTLINE_POINTS)
+		for index in range(0, vertices.size(), step):
+			points.append(vertices[index])
+	mesh.set_meta(OUTLINE, points)
+	return points
+
+
+## Stands `camera` along `lens` as close as it can be with every point still in
+## the frame and `margin` to spare, for a frame of `aspect` (width / height),
+## and centres what it sees rather than the box it came in.
 static func frame(
-	camera: Camera3D, box: AABB, lens: Vector3, field_of_view: float, aspect: float,
-	margin := 1.08
+	camera: Camera3D, points: PackedVector3Array, lens: Vector3, field_of_view: float,
+	aspect: float, margin := 1.08
 ) -> void:
-	if box.size.is_zero_approx() or aspect <= 0.0:
+	if points.is_empty() or aspect <= 0.0:
 		return
-	var direction := lens.normalized()
-	var forward := -direction
-	var right := forward.cross(Vector3.UP).normalized()
-	var up := right.cross(forward)
-	var half_height := tan(deg_to_rad(field_of_view) * 0.5)
+	var view := Basis.looking_at(-lens)
+	var half_height := tan(deg_to_rad(field_of_view) * 0.5) / margin
 	var half_width := half_height * aspect
-	var focus := box.get_center()
-	var distance := 0.0
-	for corner in 8:
-		var offset := box.get_endpoint(corner) - focus
-		var depth := offset.dot(forward)
-		distance = maxf(distance, absf(offset.dot(right)) / half_width - depth)
-		distance = maxf(distance, absf(offset.dot(up)) / half_height - depth)
+	# A point's reach past each edge of a frame whose lens is at the origin.
+	# The two sides of an axis settle where the lens stands on it, and together
+	# how far back it has to be.
+	var right := -INF
+	var left := -INF
+	var top := -INF
+	var bottom := -INF
+	for point in Transform3D(view.inverse(), Vector3.ZERO) * points:
+		var wide := point.z * half_width
+		var tall := point.z * half_height
+		right = maxf(right, point.x + wide)
+		left = maxf(left, wide - point.x)
+		top = maxf(top, point.y + tall)
+		bottom = maxf(bottom, tall - point.y)
+	var back := maxf((right + left) / (2.0 * half_width), (top + bottom) / (2.0 * half_height))
 	camera.fov = field_of_view
-	# `look_at` needs a node already in the tree; a transform does not.
-	camera.transform = Transform3D(Basis.IDENTITY, focus + direction * distance * margin) \
-		.looking_at(focus)
+	camera.transform = Transform3D(
+		view, view * Vector3((right - left) * 0.5, (top - bottom) * 0.5, back)
+	)

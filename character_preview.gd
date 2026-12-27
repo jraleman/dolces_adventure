@@ -17,7 +17,7 @@ func configure(_character: Dictionary) -> void:
 	if _inert or _dolce == null:
 		return
 	var store := get_node_or_null("/root/Store")
-	var outfit: Array[String] = [Options.COLLAR_RED, "", ""]
+	var outfit: Array[String] = [Options.HARNESS_PINK, "", ""]
 	if store != null:
 		var slots := [Options.COLLAR_SLOT, Options.HAT_SLOT, Options.BANDANA_SLOT]
 		for index in slots.size():

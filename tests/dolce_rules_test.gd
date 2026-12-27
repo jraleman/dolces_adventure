@@ -30,6 +30,7 @@ func _run() -> void:
 	_test_full_and_hearts()
 	_test_invulnerability()
 	_test_pit_respawn_at_safe_ground()
+	_test_pit_respawn_behind_the_camera()
 	_test_kind_pits()
 	_test_burgers_and_hearts()
 	_test_golden_bone()
@@ -185,6 +186,29 @@ func _test_pit_respawn_at_safe_ground() -> void:
 	_expect(state.hearts == State.STARTING_HEARTS - 1 and not state.full,
 		"A pit costs a heart even when Full, and Full with it.")
 	_expect(state.is_invulnerable() and state.pits == 1, "A respawn starts i-frames.")
+
+
+## The camera's edge is usually well past the safe ground by the time she falls, and a
+## frame can hold more steps after the fall. None of them may use that old edge.
+func _test_pit_respawn_behind_the_camera() -> void:
+	var rows: Array[String] = [
+		"", "", "............##", "...S..S...S.##", "##############..####", "##############..####",
+	]
+	var grid := Grid.new()
+	var course := ChunkLibrary.build(rows, grid)
+	var state := State.new(grid, Vector2(1.5 * TILE, FLOOR_Y))
+	state.add_course(course)
+	state.place(Vector2(15.0 * TILE, FLOOR_Y))
+	state.push_left_limit(12.2 * TILE)
+	# One long frame holds the fall, the respawn and every step that follows them.
+	state.advance(2.0, 0.0, false, false)
+	_expect(state.pits == 1 and state.position == Vector2(10.5 * TILE, FLOOR_Y),
+		"The camera's old edge never shoves her off safe ground, here into a block (%s)."
+			% (state.position / TILE))
+	state.push_left_limit(8.0 * TILE)
+	_hold(state, 2.0, -1.0, true)
+	_expect(is_equal_approx(state.body_rect().position.x, 8.0 * TILE),
+		"The re-framed camera's edge holds her, though it lies behind the old one.")
 
 
 func _test_kind_pits() -> void:

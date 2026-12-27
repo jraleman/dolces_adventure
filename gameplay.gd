@@ -44,7 +44,7 @@ var _run_hud: RunHud
 var _records := Records.new()
 var _cues: Dictionary[String, AudioStreamWAV] = {}
 ## What she wears, by store item id: collar, hat, neck.
-var _outfit: Array[String] = [Options.COLLAR_RED, "", ""]
+var _outfit: Array[String] = [Options.HARNESS_PINK, "", ""]
 var _start_id := Options.START_BACKYARD
 var _record_id := Options.START_BACKYARD
 var _daily: DailyRun
@@ -76,11 +76,24 @@ var _normal_caption_horizontal := Control.SIZE_SHRINK_CENTER
 
 func _ready() -> void:
 	music = DolceAudio.music_stream()
+	# Before the shell reads any style, so what it measures is what is drawn.
+	for child in _hud.get_children():
+		_hand_down_skin(child)
+	_hud.child_entered_tree.connect(_hand_down_skin)
 	super()
 
 
 func _exit_tree() -> void:
 	AudioManager.stop_music(0.0)
+
+
+## Her menus' skin is worn by the window, and a theme stops at a canvas layer. The
+## shell's results and pause, and the screens pause opens, are all on one, so they
+## are handed it here. In a collection the window wears the studio's theme, and
+## then so do they.
+func _hand_down_skin(child: Node) -> void:
+	if child is Control:
+		(child as Control).theme = get_window().theme
 
 
 ## GameCatalog discovers the folder; no framework branch knows this id.
@@ -118,6 +131,7 @@ func _build_playfield() -> void:
 	_view.configure(_state, _live_chunks())
 	var overlay := _hud.get_node("Overlay") as Control
 	_run_hud = RunHud.new()
+	_run_hud.reduced_motion = _reduced_motion_enabled
 	overlay.add_child(_run_hud)
 	_controls = RunControls.new()
 	overlay.add_child(_controls)
@@ -316,9 +330,8 @@ func _on_run_event(event: Dictionary) -> void:
 	AudioManager.request_caption(cue["caption"])
 	match str(event["kind"]):
 		"respawn":
-			# The camera edge only moves forward, so a respawn behind it
-			# re-frames the view; otherwise the edge would shove her along.
-			_state.left_limit = -INF
+			# The camera only scrolls forward, so it has to be framed afresh to
+			# go back for her. The model has already let go of the old edge.
 			_view.configure(_state)
 		"lunchbox":
 			_view.rebuild_chunk_at(event["cell"].x)
@@ -327,7 +340,7 @@ func _on_run_event(event: Dictionary) -> void:
 		"biome":
 			_show_announcement("WELCOME TO %s!" % str(event["title"]).to_upper(), Art.CREAM, 1.0)
 		"heart":
-			_show_announcement("+1 HEART", Art.KETCHUP)
+			_show_announcement("+1 HEART", Art.ROSE)
 		"stomp":
 			if int(event["chain"]) >= 2:
 				_show_announcement("x%d" % int(event["chain"]), Art.CREAM)
@@ -737,6 +750,8 @@ func _set_reduced_motion_enabled(value: bool) -> void:
 	super(value)
 	if _view != null:
 		_view.set_reduced_motion(value)
+	if _run_hud != null:
+		_run_hud.reduced_motion = value
 
 
 ## Screen shake already respects this through the shell; the view keeps its own
@@ -918,6 +933,5 @@ func _layout_view() -> void:
 	_run_hud.fit(readability)
 	_handoff.fit(get_viewport_rect().size, readability)
 	_run_hud.position = bounds.position + Vector2.ONE * 12.0 * readability
-	_view.top_inset = _run_hud.position.y - bounds.position.y + _run_hud.size.y \
-		+ 16.0 * touch_readability
+	_view.top_inset = _run_hud.position.y - bounds.position.y + _run_hud.size.y
 	_view.present(0.0)

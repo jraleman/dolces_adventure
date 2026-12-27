@@ -40,8 +40,8 @@ const HIT_HOP_SPEED := 420.0
 const TUMBLE_SECONDS := 1.2
 ## The happy sit between reaching a stage's goal and the results.
 const CLEAR_SECONDS := 1.4
-## The hit box, a little smaller than the 0.6 m x 0.45 m model, so a graze
-## that looks like a miss is one. Narrower than a tile, so one-tile gaps fit.
+## The hit box, well inside the dog the run draws (`WorldView.DOLCE_SCALE`), so a
+## graze is let go. Narrower than a tile, so one-tile gaps fit.
 const BODY_SIZE := Vector2(20.0, 16.0)
 ## A fall this far below the deepest tile is a pit, not a long drop.
 const FALL_MARGIN_TILES := 4
@@ -85,7 +85,8 @@ var auto_run := false
 var kind_pits := false
 ## Game-speed assist: scales model time, so every jump keeps its shape.
 var time_scale := 1.0
-## The camera's left edge. It only moves forward (DESIGN §4.7).
+## The camera's left edge. It only moves forward, until a pit respawn lets go of it
+## (DESIGN §4.7).
 var left_limit := -INF
 var start_x := 0.0
 var furthest_x := 0.0
@@ -715,6 +716,9 @@ func _fall_in_pit() -> void:
 		_end_run()
 		return
 	place(safe_point)
+	# The camera's edge is ahead of her now. Waiting for the view to re-frame would let
+	# the rest of this frame's steps shove her along to it, even into a solid block.
+	left_limit = -INF
 	invulnerable_left = INVULNERABLE_SECONDS
 	_events.append({"kind": "respawn", "point": safe_point})
 

@@ -21,8 +21,8 @@
 
 ## 1. Concept
 
-**Dolce** is a small, cheerful chihuahua mix who loves to run, jump and eat —
-burgers above all. Every run she sets off from her front door and goes **as far
+**Dolce** is a small, cheerful chihuahua-pug mix who loves to run, jump and
+eat — burgers above all. Every run she sets off from her front door and goes **as far
 as she can**, hopping over pits, bouncing on pests and snapping up food on the
 way. The run ends when she loses her last heart; the score is **distance**,
 with burgers and stomps on top.
@@ -69,8 +69,8 @@ at its food truck.
 ## 2. How Cube Trials' look-and-feel maps across
 
 Cube Trials is the reference. Copy its *structure*; do not import its files
-(no game-to-game dependency — copy and adapt helpers like `mesh_builder.gd`
-into this folder).
+(no game-to-game dependency — copy and adapt helpers like `daylight.gd` into
+this folder).
 
 | Cube Trials | Dolce's Adventure |
 | --- | --- |
@@ -78,7 +78,7 @@ into this folder).
 | `course.gd` — handcrafted routes, pickups, checkpoints | `chunk_library.gd` + `level_stream.gd` — authored chunks, seeded assembly, safe-ground points |
 | `course_view.gd` — isolated `SubViewport`, orthographic Side camera | `world_view.gd` — same isolated `SubViewport`, Side by default or optional angled Chase |
 | `world/cube_model.gd` — imported GLB car, damage stages, decorative poses | `world/dolce_model.gd` — procedural rig of rigid parts (like Chicken Pit's `chicken_rig.gd`), run/jump/land/eat poses, decorative ear and tail motion |
-| `world/mesh_builder.gd` — vertex-colour batching | Same idea, copied into `world/mesh_builder.gd` |
+| `world/mesh_builder.gd` — vertex-colour batching | The host's `scripts/mesh_builder.gd`: it began as a copy here, learned to sculpt, and is now shared by every game |
 | `world/daylight.gd` — sun/sky rig, optional day/night | Same rig; biome palettes; optional day/night toggle |
 | `world/tire_particles.gd` — bounded dust | `world/paw_particles.gd` — footstep dust, landing puff, crumbs on eating |
 | `drive_controls.gd` — keyboard, gamepad, multitouch | `run_controls.gd` — same three sources, fewer buttons |
@@ -91,8 +91,9 @@ into this folder).
 
 **Scale.** Keep Cube Trials' convention: simulation units in a y-down 2D plane,
 `WORLD_SCALE = 0.025` (40 units = 1 m), `world_point(point, depth)` maps to 3D.
-**One tile = 40 units = 1 m.** Dolce's body is about 0.6 m long, 0.45 m tall
-including ears — deliberately chunky and readable at phone size.
+**One tile = 40 units = 1 m.** Dolce's hit box is 0.5 × 0.4 m. Her model is half
+a metre long and as tall, ears included, and the run draws it at 1.6 times that
+(§7.2) — deliberately chunky and readable at phone size.
 
 ---
 
@@ -137,7 +138,7 @@ live at the top of the file so tests and the tuning tunables can quote them.
 | `STOMP_BOUNCE_SPEED` | 620 u/s (980 if Jump held) | Hold to bounce high off a pest |
 | `INVULNERABLE_SECONDS` | 1.5 | After any hit; Dolce blinks via opacity, not flashing colour |
 
-The body is an axis-aligned box (hit box slightly smaller than the visual)
+The body is an axis-aligned box (hit box well inside the drawn dog, §7.2)
 colliding against a tile grid plus one-way platforms. The frozen v1 release
 has no slopes. V2 adds solid diagonal tiles only to the separate Hills run
 (§5.7); ordinary Endless, Daily UTC and fixed stages retain their flat courses.
@@ -254,6 +255,10 @@ Like SMB, the camera only scrolls forward. Dolce can walk back up to the left
 edge of the view but not beyond. This bounds the stream (§5.2) and stops
 enemy/collectible farming.
 
+A pit is the one exception. Safe ground is usually behind that edge by the time
+she falls, so the respawn lets go of the edge in the same physics step, and the
+view is framed afresh around her.
+
 ---
 
 ## 5. World
@@ -342,12 +347,18 @@ How it is built:
   biome starts on it. Passing a gate raises a `biome` event: the HUD banner,
   the fanfare and its caption.
 - **Look.** `world/biome_props.gd` holds each biome's palette (ground, soil,
-  pit wall, platforms, sky), its props behind the playfield, its gate sign
-  and its far backdrop. Pits show the biome's pond, manhole or sea. The sky
-  blends to the next palette over 1.5 s (instantly with reduced motion), and
-  the Night Market's palette dims the sun, so it is night whatever the clock.
-  The orthographic camera has no perspective, so the backdrop is scaled to
-  0.42 and scrolls at 35% of the playfield's speed to read as distant.
+  pit, platforms, awnings, sky), its props behind the playfield and its
+  lettered gate sign. `world/terrain_models.gd` dresses the tiles: lawn over
+  earth, paving over brick, boards over timber, cobbles over cut stone. Pits
+  show the biome's pond, sea, roadworks or dark earth, and so does the gap
+  behind a course's first tile. The sky blends to the next palette over 1.5 s
+  (instantly with reduced motion), and the Night Market's palette dims the
+  sun, so it is night whatever the clock.
+- **Depth.** The orthographic camera has no perspective, so
+  `world/backdrops.gd` supplies it as layers: clouds, a far skyline (scale
+  0.42, scrolling at 28% of the playfield's speed) and a middle distance
+  (0.62, 55%), each paler with distance haze. Only the clouds drift on their
+  own, and reduced motion parks them.
 - **Pests by biome.** Each biome introduces its own pest (§4.3) and keeps
   some of the earlier ones.
 
@@ -493,6 +504,7 @@ run_controls.gd             # keyboard, gamepad, multitouch
 run_hud.gd                  # hearts, burgers and Full; shell owns headlines and Pause
 dolce_audio.gd              # synthesized cues/captions and original PCM music loop
 dolce_art.gd                # palette, WORLD_SCALE, world_point(), materials
+ui/menu_skin.tres           # her menus: plum glass, soft corners, pink on what is live
 share_art.gd / .tscn        # Dolce's victory sit beside a Big Burger for the share card
 store_preview.gd / .tscn    # Dolce wearing one item, drawn once
 gallery_stage.gd / .tscn    # turntable for the Gallery
@@ -500,12 +512,17 @@ character_preview.gd / .tscn # Dolce in her equipped outfit on the setup plinth
 world/dolce_model.gd        # procedural rig: poses, ears/tail, Full state, outfit sockets
 world/outfit_models.gd      # collar, hat and bandana/cape meshes from the store items
 world/studio.gd             # the lit SubViewport set every portrait above stands in
-world/biome_props.gd        # per-biome palettes, props, gate signs and backdrops (batched)
+world/dolce_parts.gd        # her sculpted part meshes, one per rig pivot
+world/dolce_ink.gdshader    # the host's ink plus opacity, for the i-frame pulse
+world/terrain_models.gd     # the ground per biome: faces, caps, slopes, platforms, pits
+world/biome_props.gd        # per-biome palettes, props, gate signs and the finish (batched)
+world/greenery.gd           # shared trees, bushes, flowers and the share card's lawn
+world/backdrops.gd          # clouds, far and middle parallax layers per biome
+world/run_sky.gd            # gradient sky, sun or moon and stars for an orthographic view
 world/pest_models.gd        # enemy meshes and their poses
 world/food_models.gd        # burgers, Big Burger, Golden Bone, Lunchbox blocks
-world/mesh_builder.gd       # copied from cube_trials, adapted
 world/daylight.gd           # copied rig, biome palettes
-world/paw_particles.gd      # bounded, shadow-free particle batches
+world/paw_particles.gd      # dust, crumbs, sparkles and hearts: one bounded batch
 assets/icons/               # HUD/touch SVGs: heart, burger, distance, run, jump, pause
 assets/levels/              # captured biome stills for the level selector
 assets/video/               # tutorial.ogv + poster
@@ -575,50 +592,115 @@ game.theme = theme                              # §7.3
 - Real 3D in an isolated `SubViewport` (Compatibility renderer), orthographic
   Side camera with a slight downward tilt so ground tops read; optional
   angled Chase in v2, with no change to the movement plane.
-- **Original** low-poly models, vertex-coloured, built from rounded
-  primitives in GDScript through `mesh_builder.gd` (owner decision: no
-  Blender on the build machine, and procedural parts keep poses testable
-  headless, as Chicken Pit's birds are). Dolce is a rig of rigid parts, one
-  pivot per head, ear, leg, tail and collar. A Blender GLB could replace any
-  part later behind the same calls. Scenery is batched the same way.
+- **An inked cast in a matte toy diorama** (owner decision for the v2 art
+  pass). Dolce, what she wears, the animal pests and the gnome take the
+  collection's cel bands and edge line (`scripts/miniature_detail.gd`).
+  Scenery, food, the robo-vac and the hot sauce keep a soft matte finish, as
+  the other games' scenery does, so the cast stands out from the course.
+- The Backyard's landmark is a corner bakery, its loaf sign in the opening view.
+- **Original** models, vertex-coloured, built in GDScript through the host's
+  `scripts/mesh_builder.gd` (owner decision: no Blender on the build machine, and
+  procedural parts keep poses testable headless, as Chicken Pit's birds are).
+  Organic shapes are `sculpt()`ed, one skin melted over several ellipsoids,
+  or swept as tubes and lathes; hard ones are rounded boxes. Dolce is a rig of
+  rigid parts, one pivot per head, eyes, ear, leg, tail and collar. A Blender
+  GLB could replace any part later behind the same calls.
+- **Pink is hers** (plush pass). The vivid pink of her harness (`Art.PINK`)
+  belongs to Dolce, her kennel and ball, her hearts and her menus. Scenery keeps
+  to pale blossom (`Art.PETAL`) and pastels, so in every biome she is the
+  brightest thing in the picture.
 - Warm daylight rig with Compatibility shadows; Dolce casts a blob or real
-  shadow so her height over a pit is always readable.
-- Depth layers: playfield at depth 0; props at ±1–3 m; a far parallax backdrop
-  (hills, rooftops, skyline) — real geometry, not a flat image, but cheap.
-- Bounded, shadow-free particle batches; nothing per-frame-allocated.
+  shadow so her height over a pit is always readable. A soft hero light falls
+  only on Dolce, pests and food, growing as it gets dark, so they lift off the
+  scenery at night. Lamps carry additive halos that do the same.
+- The run's sun and the portraits' sun use separate energies: Compatibility
+  adds a shadow-casting light in a second pass that reads much brighter.
+- Depth layers: playfield at depth 0; props at ±1–3 m; the far ground; then a
+  middle and a far parallax layer and clouds — real geometry, not flat images.
+- **Honest ground.** The drawn top of every tile is the physical surface, and
+  no prop or grass blade stands in the lane she runs down.
+- **Cost.** The two cameras never turn, so scenery facing away from both of
+  them and the sun is trimmed when a prefab is built. A chunk stays under
+  4,000 vertices a column and is stamped from prefabs, because it is baked
+  mid-run. Later biomes' prefabs are built during the countdown.
+  `dolce_world_test.gd` holds the ground, lane, trimming and budget rules.
+- Bounded, shadow-free particle batches; nothing per-frame-allocated. Dust and
+  feathers are puffs; food, stomps and Full sparkle. Hearts are her lives, so
+  they float up only when she gains one or clears a stage.
 
 ### 7.2 Dolce
 
-Chihuahua mix — big upright ears, short muzzle, round eyes, compact body,
-slightly longer legs than a pure chihuahua (the "mix"), curled tail. Coat:
-**fawn/tan with a cream chest and muzzle**, approved by the owner for v1
-(§13.1). Later reference photos can inform a recolour in `dolce_art.gd`
-or ear/tail adjustments, but are not a release blocker. Collar socket
-for store items; the default collar is red.
+A female **chihuahua-pug mix, drawn as a plush toy** (owner decision for the
+plush pass, §13.1): a big round head, large dark eyes low and wide on it, a
+short muzzle, stubby legs, a round body and a curled tail. Her ears stand up
+and **fold forward at the tips**. Coat: **fawn with a cream muzzle, chest, blaze
+and socks**, and no pug mask. Lashes, a blush, a peek of tongue and a bow on her
+back finish her.
+
+She wears a **pink harness** by default, with a heart tag, cream hearts and that
+bow. The store's collar slot is titled Harness; a pink collar and the original
+red one are free beside it (§9.2). A bandana or cape takes the bow's place, and
+the cape the hearts' too, so nothing she wears cuts through anything else.
+
+Her face has three expressions, swapped as meshes: calm; happy for treats and
+the victory sit; and alarmed when she falls, tumbles or is hurt. They repeat what
+the pose already says, so reduced motion keeps them.
+
+**Seen by the player.** The Side camera would only ever show her profile, so her
+body opens 0.38 rad and her head 0.46 rad towards it, whichever way she runs, and
+she turns round by way of the camera, never by way of her back.
+
+**Drawn larger than her hit box.** She is drawn at 1.6 times life size, her paws on
+the physical surface. Where a tile or a Lunchbox leaves less room than that, her
+ears fold flat and then she squashes to fit, so she never pokes through a block.
+The camera leaves room for her at her tallest (`WorldView.TALLEST`: Full, leaping,
+in a party hat) under the counters, on the shortest screen too; the model suite
+measures every outfit against it. The body, its hit box and every rule are
+unchanged.
 
 Poses (angles on the rig's pivots; `dolce_model.pose_for(state)` picks one):
 idle (tail wag), trot, sprint (ears back), jump-up, apex, fall, land
-(squash), stomp-bounce, hit (flustered), tumble (run over), eat (chomp,
-crumbs), Full (rounder belly morph), victory sit for the results and share card.
+(squash), stomp-bounce, hit (flustered), tumble (run over: one somersault, then
+flopped on her tummy), eat (chomp, crumbs), Full (rounder belly morph), victory
+sit for the results and share card. A run that ends in mid-air sets her gently
+down on whatever is below.
 
-Reduced motion removes ear flop, tail wag and squash/stretch, but keeps the
-gameplay-essential poses (jump vs fall vs run must still be distinguishable).
+Reduced motion removes ear flop, tail wag, blinking, breathing, the bounce in
+her step, squash/stretch and the somersault, but keeps the gameplay-essential
+poses (jump vs fall vs run must still be distinguishable) and the duck.
 
 ### 7.3 Palette and theme
 
 ```gdscript
 const INK := Color("2e2a33")
 const CREAM := Color("fff1d6")
-const MUSTARD := Color("f2b33d")   # accent — burger cheese
+const MUSTARD := Color("f2b33d")   # burger cheese, Full, a new best
 const KETCHUP := Color("d9533b")
 const LETTUCE := Color("6fae4f")
-const FAWN := Color("d6a26b")      # Dolce
+const PINK := Color("ef6a9b")      # Dolce's harness, and what is hers
+const PETAL := Color("f0bccb")     # the paler pink scenery may wear
+const ROSE := Color("ff9dc0")      # accent — her pink, light enough to read
+const PLUM := Color("5b2b47")      # what it is read against
+const FAWN := Color("dda56b")      # Dolce
 ```
 
-`GameTheme`: accent `MUSTARD`, light `CREAM`, plaque `Color("5a3d2e")`,
-background top/bottom a warm brown-to-plum gradient, `style_share_card = true`,
-logo `assets/game-icon.png` (Dolce's head holding a burger, captured from the
-real model by `tools/capture_art.gd`).
+`GameTheme`: accent `ROSE`, light `CREAM`, a rosy plaque, a plum-to-night
+background, `style_share_card = true`, logo `assets/game-icon.png` (Dolce with a
+burger in her mouth, captured from the real model by `tools/capture_art.gd`) and
+the skin `ui/menu_skin.tres`: plum glass, soft corners and pink focus on buttons,
+setup rows, tabs and popups. The skin leaves two things to the framework:
+title-screen rows, whose focus bar needs a straight edge, and panels, whose
+borders say which item is worn and which player is which. Mustard stays the
+colour of food, of "FULL!" and of a new best.
+
+The window wears that skin in her own build, but a theme stops at a canvas layer,
+and the shell draws everything over a run on one. So `gameplay.gd` hands the
+window's theme on to the hand-off, the results, the pause menu and whatever opens
+from it. In a collection the window wears the studio's theme, and so do they.
+
+The HUD pill, the hot-seat card, the tip and the touch buttons take the same plum
+and blossom from `dolce_art.gd`, so they match in a collection build too. Hearts
+are pink; an empty one is still an outline, so nothing rests on the colour.
 
 ---
 
@@ -662,6 +744,10 @@ permits.
 | `game/dolces_adventure_day_night` | toggle | true |
 | `game/dolces_adventure_camera` | choice: Side / Chase | Side |
 
+Side shows about fifteen tiles across, with Dolce 30% in from the left, so
+more than ten tiles of course lie ahead of her (v2 art pass: closer than v1's
+eighteen, owner decision). A wider window shows more rather than zooming in.
+
 The optional Chase view is an angled, forward-looking orthographic follow
 camera, not a change to the 2D movement plane. It keeps Dolce, the next pit
 and its landing visible on phones as well as desktops. Side remains default.
@@ -699,14 +785,16 @@ A run pays `score / 100` Treats, rounded (`points_per_score = 0.01`), plus 3 for
 playing (`round_bonus`). There is no CPU to beat, so `win_bonus` is 0. Clearing
 a stage pays `TREATS_PER_CLEAR` (20) on top, through gameplay's
 `_round_points_earned` override. A hot-seat match pays once using the best
-score and at most one clear bonus (§5.8). Slots: **collar**, **hat**, **bandana**; the
-hat and bandana slots can be empty. Items are purely cosmetic and visible in
+score and at most one clear bonus (§5.8). Slots: **collar** (titled Harness), **hat**,
+**bandana**; the hat and bandana slots can be empty. Items are purely cosmetic and visible in
 the run, the setup plinth, the share card and the gallery; a colour comes from
 the item's own entry, so the store's swatch and the worn mesh always agree.
 
 | Slot | Item | Price | Gate |
 | --- | --- | --- | --- |
-| Collar | Red collar | default | — |
+| Collar | Pink harness | default | — |
+| Collar | Pink collar | free | — |
+| Collar | Red collar | free (v1's default) | — |
 | Collar | Sky collar | 60 | — |
 | Collar | Spiked collar | 150 | — |
 | Collar | Gold collar | 300 | Clear Stage 5 |
@@ -720,7 +808,13 @@ the item's own entry, so the store's swatch and the worn mesh always agree.
 
 `store_preview.tscn` draws Dolce wearing one item, once per card (no live
 render loop on a shelf of cards). The setup screen's plinth shows Dolce, the
-manifest's single `characters` entry, in her equipped outfit.
+manifest's single `characters` entry, in her equipped outfit. Every portrait's
+camera fits her measured outline, not the boxes round her parts, so she fills
+her card whatever she wears.
+
+The harness came after v1, so an older save that stored the red collar keeps it
+until the player picks something else. An unknown collar id falls back to the
+harness.
 
 ### 9.3 Gallery
 
@@ -730,13 +824,16 @@ Each later pest waits for the reach achievement of the biome it first appears
 in (squirrel: Park, robo-vac: Main Street, seagull: Pier, hot sauce: Night
 Market), and the food truck with its chequered flag waits for clearing
 Stage 1. `gallery_stage.tscn` implements `configure`, `set_view` and
-`set_auto_spin`, framing each exhibit from its measured bounds.
+`set_auto_spin`, framing each exhibit from its measured outline. An entry's
+optional `yaw` turns where it opens: Dolce, Full opens from her side, because
+from the front her chest hides her belly.
 
 ### 9.4 Share card
 
 `share_art.tscn`: Dolce in the outfit she ran in (the payload's `outfit`),
-in the victory sit on a little lawn beside a Big Burger, under the Backyard
-sky. The shell's card around it carries the headline: distance on an endless
+in the victory sit on a little lawn beside a Big Burger, a warm horizon behind
+her head. The picture is framed on the two of them, so the lawn runs off its
+sides. The shell's card around it carries the headline: distance on an endless
 run, clear time on a stage, with burgers, score and the QR to `stats_url`.
 In hot seat, the stable first-ranked turn supplies the portrait/headline;
 the payload lists every seat's real run and captured outfit, not whichever
@@ -749,7 +846,8 @@ wardrobe was equipped last.
 - Intense effects off: no screen shake on hits, no white flashes; i-frame
   blink is an opacity pulse, gentle in either mode.
 - Never colour-only: enemies differ by silhouette; Full state also changes
-  the model's shape and a HUD icon.
+  the model's shape and a HUD icon; an empty heart is an outline.
+- HUD counters hop when they change; reduced motion parks the hop.
 - Audio captions for: hit, heart lost, heart gained, Full gained/lost,
   stomp chain, biome reached, run over.
 - Game speed slider (§8) for players who need more reaction time.
@@ -779,7 +877,7 @@ Headless unless noted; each a standalone `SceneTree` script that exits 0.
 | --- | --- |
 | `dolces_adventure_manifest_test.gd` | Manifest, prefixed keys, shell rules, declared assets and content |
 | `dolce_physics_test.gd` | Accel/decel, max speeds, jump apex, coyote, buffer, no double jump, fall cap, game speed; two-way slopes, diagonal landings and solid ramp collisions |
-| `dolce_rules_test.gd` | Stomp vs side hit, Full ↔ Normal, hearts, i-frames, pit respawn at last `S`, 100-burger heart, stomp chain points, run end |
+| `dolce_rules_test.gd` | Stomp vs side hit, Full ↔ Normal, hearts, i-frames, pit respawn at last `S` wherever the camera's edge is, 100-burger heart, stomp chain points, run end |
 | `dolce_chunks_test.gd` | Every ordinary/Hills chunk: seams, jump margins, spawns, safe ground; ramp backing, headroom and continuous endpoints |
 | `dolce_stream_test.gd` | Seeded ordinary/Daily/Hills courses, difficulty ramp, breathers, no repeats, bounded window and exact slope counts |
 | `dolce_pests_test.gd` | Every pest, robo-vac kick chain, seagull swoops and ground patrols turning before ramps |
@@ -790,6 +888,7 @@ Headless unless noted; each a standalone `SceneTree` script that exits 0.
 | `dolce_controls_test.gd` | Routed touch events, genuine sprint taps, handoffs, cancellation, dragging, pause and emulated mouse twins |
 | `dolce_scene_test.gd` | Full input-only stages and ordinary/Daily/Hills runs, fresh unlocks, saved results/payouts, HUD/outfit, pause, Auto-run tip and lookahead isolation |
 | `dolce_hotseat_test.gd` | Headline ties/ranking; real three-player Daily across midnight, two-player Hills and tied stage clears; release gates, retries, records, outfits, payout and music lifecycle |
+| `dolce_world_test.gd` | Turf drawn at the physical surface, a clear running lane, gaps that stay open, outward winding, safe trimming, vertex budgets on streamed chunks and backdrops |
 | `dolce_view_test.gd` *(window)* | Pixels/body bounds in both cameras across phones, tablet and ultrawide; large UI, Full, captions, airborne/Hills poses, five-tile-pit landing visibility and handoffs |
 
 The framework suites (`game_shell_test`, `game_options_test`,
@@ -797,7 +896,7 @@ The framework suites (`game_shell_test`, `game_options_test`,
 `store_test`, `gallery_test`, `saves_test`, …) pick the game up automatically
 — run them all with `--game=all` before calling a milestone done.
 
-There are fourteen game suites, thirteen headless and one rendered.
+There are fifteen game suites, fourteen headless and one rendered.
 Run suites serially. Isolate `user://` with a scratch `APPDATA` on Windows or
 `XDG_DATA_HOME` on Linux. The scene, hot-seat and view suites also snapshot disk saves
 and Settings' cache, stopping its pending save timer before restoring.
@@ -900,6 +999,16 @@ physical-device or speaker test matrix; do not mark those tests as performed.
 resets. This is source development, not a replacement for the frozen v1
 release package.
 
+**v2 phase 3, the art pass, is implemented:** resculpted Dolce, pests, food
+and outfits, new terrain, props, backdrops, sky, lighting, HUD icons and a
+closer camera (§7). Physics, chunks, courses and records are unchanged.
+
+**v2 phase 4, the plush pass, is implemented:** Dolce as a plush chihuahua-pug
+mix in a pink harness, sweeter biome colours, sparkles and hearts, a pink HUD and
+menu skin, tighter portraits, and new cover, icon, level stills and tutorial clip
+(§7). Physics, chunks, courses, controls and records are unchanged. The owner
+chose the direction and has not yet reviewed the result.
+
 **v2 phase 2 is implemented:** Hills slopes (§5.7), human hot-seat turns
 (§5.8), optional Chase camera (§8) and a light music bed (§9.6). All fourteen
 game and fifteen framework suites pass on Godot 4.7.2, including rendered
@@ -911,8 +1020,14 @@ release remain open.
 
 ## 13. Owner decisions and open questions
 
-1. **Dolce's real look** — answered: the current procedural fawn/cream look
-   is approved for v1. Reference photos are optional later art work.
+1. **Dolce's real look** — answered on 2026-12-27: she is a female
+   chihuahua-pug mix who wears a pink collar or harness, and she is cute. From
+   the options offered, the owner chose a fawn coat with a light face and no
+   mask, ears up with the tips folded, plush and chibi proportions, and the whole
+   game as the scope. This replaces the earlier answers, which kept v1's coat,
+   red collar and slimmer proportions; the shared character ink, matte scenery
+   and closer camera stay. The harness as the default, the 1.6 drawing scale and
+   her turn towards the player are implementation choices, still to be reviewed.
 2. **Endless vs authored levels** — answered: both, including one fixed
    stage per biome (§5.5).
 3. **Hearts count** — answered: three, maximum three, plus the Full buffer.

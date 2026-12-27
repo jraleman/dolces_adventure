@@ -10,6 +10,7 @@ func _run() -> void:
 	_snapshot()
 	GameCatalog.select(Options.GAME_ID)
 	_test_ranking()
+	await _test_skin()
 	if _fresh_progress():
 		await _test_shared_match(Options.DAILY, 3)
 		await _test_shared_match(Options.HILLS, 2)
@@ -53,6 +54,28 @@ func _test_ranking() -> void:
 		Standings.order(runs, true) == [2, 0, 1],
 		"Failed stages compare distance, not time or score."
 	)
+
+
+## The window's theme stops at the shell's canvas layer, so gameplay hands it on:
+## to the hand-off, which is there from the start, and to a pause menu that is not.
+func _test_skin() -> void:
+	var worn := get_root().theme
+	var focus := StyleBoxFlat.new()
+	get_root().theme = Theme.new()
+	get_root().theme.set_stylebox("focus", "Button", focus)
+	get_root().get_node("GameSession").call("configure_single_player")
+	var game := await _open()
+	game.call("open_pause_menu")
+	await process_frame
+	_expect((game.get("_handoff").button as Button).get_theme_stylebox("focus") == focus,
+		"Her menus' skin reaches the hand-off card.")
+	var pause := game.get("_pause_menu") as Control
+	_expect(pause.get_theme_stylebox("focus", "Button") == focus,
+		"Her menus' skin reaches the pause menu, and so what opens from it.")
+	pause.call("resume")
+	game.queue_free()
+	await process_frame
+	get_root().theme = worn
 
 
 func _test_shared_match(level_id: String, players: int) -> void:

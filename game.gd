@@ -174,11 +174,14 @@ static func manifest() -> GameManifest:
 	var theme := GameTheme.new()
 	theme.logo_texture_path = ROOT + "assets/game-icon.png"
 	theme.cover_texture_path = ROOT + "assets/cover.png"
-	theme.accent = Art.MUSTARD
+	# Her menus wear her harness's pink (owner decision); mustard stays the
+	# colour of food and new bests.
+	theme.accent = Art.ROSE
 	theme.light = Art.CREAM
-	theme.plaque_color = Color("5a3d2e")
-	theme.background_top = Color("4a3230")
-	theme.background_bottom = Color("1f1424")
+	theme.plaque_color = Color("7a3b58")
+	theme.background_top = Art.PLUM
+	theme.background_bottom = Color("24142e")
+	theme.ui_theme = preload("res://games/dolces_adventure/ui/menu_skin.tres")
 	theme.style_share_card = true
 	game.theme = theme
 	game.credits = [

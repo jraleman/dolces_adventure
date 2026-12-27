@@ -23,18 +23,24 @@ const Grid = preload("res://games/dolces_adventure/tile_grid.gd")
 ## The shared setup screen's level row, at Cube Trials' size, rendered large
 ## and scaled down for clean edges.
 const LEVEL_ART_SIZE := Vector2i(384, 240)
-const LEVEL_ART_SUPERSAMPLE := 3
+const LEVEL_ART_SUPERSAMPLE := 4
+## The share of the run's view a still keeps. The selector shows them small, so
+## Dolce and her gate or truck fill the picture instead of soil and sky.
+const LEVEL_ART_CROP := Rect2(0.215, 0.145, 0.66, 0.66)
 ## A fixed seed, so a still only changes when the chunks or the art do.
 const ART_SEED := 2024
 ## Dolce stands a few tiles into the gate, in front of its sign; on a stage's
 ## still, a few tiles short of the finish.
 const STAND_COLUMN := 6
-const GOAL_LEAD_TILES := 7.0
-## The game icon: her head, burger in mouth, cut out on a clear background.
+const GOAL_LEAD_TILES := 3.75
+## The game icon: Dolce with a burger in her mouth, cut out on a clear background.
 const ICON_PATH := "res://games/dolces_adventure/assets/game-icon.png"
 const ICON_SIZE := 512
-## Mostly from the front, so her face and both ears fill the icon.
-const ICON_LENS := Vector3(1.0, 0.18, 0.5)
+## Enough from the front for both eyes, enough from her side for her harness
+## and the curl of her tail.
+const ICON_LENS := Vector3(1.0, 0.20, 1.35)
+## Between her teeth, in her head's own space, so it turns with her.
+const ICON_BITE := Vector3(0.212, 0.004, 0.0)
 
 var _failed := false
 
@@ -82,14 +88,13 @@ func _capture_icon() -> void:
 	dolce.position = Vector3.ZERO
 	var burger := MeshInstance3D.new()
 	burger.mesh = FoodModels.mesh_for(State.BURGER)
-	burger.material_override = Art.material()
-	burger.position = Vector3(0.355, 0.215, 0.0)
-	burger.rotation.z = -0.3
-	burger.scale = Vector3.ONE * 0.36
-	stage.add_child(burger)
+	burger.material_override = Art.toy_material()
+	burger.position = ICON_BITE
+	burger.rotation.z = -0.16
+	burger.scale = Vector3.ONE * 0.30
+	dolce.get_node("Rig/Torso/Head").add_child(burger)
 	await process_frame
-	var box := Studio.bounds(stage, dolce.get_node("Rig/Torso/Head")).merge(Studio.bounds(stage, burger))
-	Studio.frame(studio["camera"], box, ICON_LENS, 26.0, 1.0, 1.0)
+	Studio.frame(studio["camera"], Studio.outline(stage, dolce), ICON_LENS, 26.0, 1.0, 1.03)
 	for _frame in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -141,7 +146,10 @@ func _capture_level(level: Dictionary) -> void:
 		view.present(0.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var image := view.world_viewport.get_texture().get_image()
+	var shot := view.world_viewport.get_texture().get_image()
+	var size := Vector2(shot.get_size())
+	var image := shot.get_region(Rect2i(
+		Vector2i(LEVEL_ART_CROP.position * size), Vector2i(LEVEL_ART_CROP.size * size)))
 	image.resize(LEVEL_ART_SIZE.x, LEVEL_ART_SIZE.y, Image.INTERPOLATE_LANCZOS)
 	var path := str(level["icon"])
 	var saved := image.save_png(ProjectSettings.globalize_path(path))

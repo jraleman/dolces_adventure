@@ -17,7 +17,7 @@ func _init() -> void:
 	name = "HotSeatHandoff"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color("30261f", 0.96)
+	shade.color = Color(Art.PLUM.darkened(0.55), 0.96)
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -26,8 +26,11 @@ func _init() -> void:
 	panel = PanelContainer.new()
 	center.add_child(panel)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("59422f")
-	style.set_corner_radius_all(16)
+	# Dark enough for every player's own colour to be read on it.
+	style.bg_color = Art.PLUM.darkened(0.3)
+	style.border_color = Color(Art.BLOSSOM, 0.45)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(22)
 	panel.add_theme_stylebox_override("panel", style)
 	var layout := VBoxContainer.new()
 	panel.add_child(layout)

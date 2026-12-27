@@ -3,14 +3,14 @@ extends Control
 ## An isolated Compatibility 3D viewport that draws the run under the 2D shell.
 ##
 ## Read-only: it presents `run_state.gd` (its tiles, food, Lunchboxes, pests
-## and Dolce) dressed in each chunk's biome, with a parallax backdrop and the
+## and Dolce) dressed in each chunk's biome, with parallax backdrops and the
 ## biome's sky, and reports where the camera's left edge is, so the model can
 ## stop her walking past it. The camera only ever scrolls forward (DESIGN §4.7).
 
 const Art = preload("res://games/dolces_adventure/dolce_art.gd")
 const Grid = preload("res://games/dolces_adventure/tile_grid.gd")
 const ChunkLibrary = preload("res://games/dolces_adventure/chunk_library.gd")
-const MeshBuilder = preload("res://games/dolces_adventure/world/mesh_builder.gd")
+const MeshBuilder = preload("res://scripts/mesh_builder.gd")
 const Daylight = preload("res://games/dolces_adventure/world/daylight.gd")
 const DolceModel = preload("res://games/dolces_adventure/world/dolce_model.gd")
 const State = preload("res://games/dolces_adventure/run_state.gd")
@@ -19,25 +19,27 @@ const FoodModels = preload("res://games/dolces_adventure/world/food_models.gd")
 const PestModels = preload("res://games/dolces_adventure/world/pest_models.gd")
 const PawParticles = preload("res://games/dolces_adventure/world/paw_particles.gd")
 const BiomeProps = preload("res://games/dolces_adventure/world/biome_props.gd")
+const Backdrops = preload("res://games/dolces_adventure/world/backdrops.gd")
+const TerrainModels = preload("res://games/dolces_adventure/world/terrain_models.gd")
+const RunSky = preload("res://games/dolces_adventure/world/run_sky.gd")
 
 ## How much of the run fits on screen, in tiles, before the aspect decides.
-const VISIBLE_TILES_WIDE := 18.0
+const VISIBLE_TILES_WIDE := 15.0
 ## Narrow enough that Dolce reads on a phone, wide enough for a five-tile pit
 ## and its landing to fit ahead of her.
 const VISIBLE_TILES_WIDE_PORTRAIT := 9.0
-const VISIBLE_TILES_HIGH := 10.0
+const VISIBLE_TILES_HIGH := 8.5
 ## Short screens may show fewer vertical tiles, but never shrink Dolce below
 ## a readable silhouette. The horizontal preview of pits still takes priority.
 const MIN_PHYSICAL_TILE_SIZE := 30.0
-## How far the soil runs below the deepest row, past any frame's bottom edge.
-const BEDROCK_TILES := 24.0
-## Dolce sits left of centre, so more of what is coming is on screen.
-const LOOK_AHEAD := 0.14
+## Dolce sits left of centre, so more of what is coming is on screen: ten and
+## a half tiles of a landscape frame, more than a second at a full sprint.
+const LOOK_AHEAD := 0.20
 ## The seam row's surface rests this far down the screen while she runs.
 const GROUND_LINE := 0.72
 ## A slight downward tilt, so the tops of ledges and platforms read.
-const CAMERA_OFFSET := Vector3(0, 5.0, 30.0)
-const CHASE_OFFSET := Vector3(-18.0, 10.0, 24.0)
+const CAMERA_OFFSET := Art.SIDE_VIEW
+const CHASE_OFFSET := Art.CHASE_VIEW
 const MAX_RENDER_WIDTH := 1920
 const MAX_RENDER_HEIGHT := 1600
 ## Food turns slowly on the spot so it reads as a pickup; reduced motion parks it.
@@ -46,15 +48,40 @@ const FOOD_PARKED_ANGLE := 0.5
 ## One puff of dust behind her paws every this many metres at a run.
 const FOOTSTEP_METRES := 0.45
 const FOOTSTEP_SPEED := 150.0
-const DUST := Color(0.82, 0.72, 0.58, 0.7)
-const FEATHERS := Color(0.93, 0.93, 0.95, 0.9)
+const DUST := Color(0.92, 0.87, 0.79, 0.7)
+const FEATHERS := Color(0.97, 0.97, 0.98, 0.9)
+## Sparkles are thrown this far in front of her, or her own body would hide them.
+const IN_FRONT := 0.45
 ## The pigeon's waddle, a decoration reduced motion parks.
 const WADDLE_HZ := 2.2
 ## A sliding robo-vac spins like a kicked shell; a scurrying squirrel bolts.
 const VAC_SPIN := 14.0
 const SCURRY_METRES := 2.5
-## Backdrop tiles recycled as the camera moves.
+## Columns of open gap drawn behind the start, past any frame's left edge.
+const LEAD_IN_TILES := 16
+## Backdrop tiles recycled per layer as the camera moves.
 const BACKDROP_POOL := 4
+## The land from the playfield's back edge to the foot of the far backdrop.
+const FAR_GROUND_DEPTH := 15.5
+## Distance haze: from just behind the playfield to well past the backdrop, in
+## metres from the camera.
+const HAZE_FROM := 34.0
+const HAZE_TO := 78.0
+## Chase looks along the course, so its far end is that much deeper.
+const CHASE_HAZE_EXTRA := 16.0
+## She is drawn well over life size, feet still inside her hit box, so the star
+## of the game is not also the smallest thing in it. What a hit is measured
+## against stays smaller than what is drawn, which only ever favours her; under a
+## low tile she ducks (`dolce_model.gd`).
+const DOLCE_SCALE := 1.6
+## The highest that ever draws above her paws, in design units: Full, mid-leap, in
+## a party hat. Her hit box is 16.
+const TALLEST := 42.5
+const SHADOW_RADIUS := 0.32
+## Time a frame may spend building the next biomes' models; see `_warm_up()`.
+const WARM_UP_MSEC := 3.0
+## Clouds drift, in metres a second of their own layer; reduced motion parks them.
+const CLOUD_DRIFT := 0.22
 
 var state: State
 var reduced_motion := false
@@ -75,9 +102,15 @@ var _chunk_meshes: Dictionary[int, Node3D] = {}
 ## Every live chunk: `{column, width, biome, gate}`.
 var _chunks: Array[Dictionary] = []
 var _glow: StandardMaterial3D
-var _backdrop: Node3D
-var _backdrop_tiles: Array[Node3D] = []
-var _backdrop_meshes: Dictionary[int, Dictionary] = {}
+var _halo: StandardMaterial3D
+var _toy: StandardMaterial3D
+var _sky: RunSky
+## Each layer's node, its recycled tiles and its meshes by biome.
+var _backdrops: Dictionary[String, Node3D] = {}
+var _backdrop_tiles: Dictionary[String, Array] = {}
+var _backdrop_meshes: Dictionary[String, Dictionary] = {}
+## Models still to be built before a later biome needs them.
+var _warm_up_jobs: Array[Callable] = []
 var _far_ground: MeshInstance3D
 var _far_ground_finish: StandardMaterial3D
 ## Pixels at the bottom of this control covered by touch buttons.
@@ -115,42 +148,40 @@ func _ready() -> void:
 	world.name = "RunWorld"
 	world_viewport.add_child(world)
 	daylight = Daylight.new(world)
+	# The run draws its own sky; see `run_sky.gd` for why.
+	daylight.environment.background_mode = Environment.BG_COLOR
+	daylight.environment.fog_enabled = true
+	daylight.environment.fog_mode = Environment.FOG_MODE_DEPTH
+	daylight.environment.fog_density = 0.85
+	daylight.environment.fog_sun_scatter = 0.0
 	_finish = Art.material()
 	_glow = Art.glow_material()
-	_backdrop = Node3D.new()
-	_backdrop.name = "Backdrop"
-	_backdrop.scale = Vector3.ONE * BiomeProps.BACKDROP_SCALE
-	world.add_child(_backdrop)
+	_halo = Art.halo_material()
+	_toy = Art.toy_material()
+	for layer: String in Backdrops.LAYERS:
+		_add_backdrop(layer)
 	_far_ground = MeshInstance3D.new()
 	_far_ground.name = "FarGround"
 	var strip := BoxMesh.new()
-	strip.size = Vector3(400.0, 0.1, -BiomeProps.BACKDROP_DEPTH - 1.6)
+	strip.size = Vector3(400.0, 0.1, FAR_GROUND_DEPTH)
 	_far_ground.mesh = strip
 	_far_ground_finish = StandardMaterial3D.new()
 	_far_ground.material_override = _far_ground_finish
 	_far_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(_far_ground)
-	for index in BACKDROP_POOL:
-		var tile := Node3D.new()
-		tile.name = "Tile%d" % index
-		for layer: String in ["Lit", "Glow"]:
-			var part := MeshInstance3D.new()
-			part.name = layer
-			part.material_override = _finish if layer == "Lit" else _glow
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tile.add_child(part)
-		_backdrop.add_child(tile)
-		_backdrop_tiles.append(tile)
 	dolce = DolceModel.new()
+	dolce.scale = Vector3.ONE * DOLCE_SCALE
 	world.add_child(dolce)
+	for part in dolce.find_children("*", "MeshInstance3D", true, false):
+		_light_as_hero(part as MeshInstance3D)
 	particles = PawParticles.new()
 	particles.reduced_motion = reduced_motion
 	world.add_child(particles)
 	_shadow = MeshInstance3D.new()
 	_shadow.name = "BlobShadow"
 	var disc := CylinderMesh.new()
-	disc.top_radius = 0.22
-	disc.bottom_radius = 0.22
+	disc.top_radius = SHADOW_RADIUS
+	disc.bottom_radius = SHADOW_RADIUS
 	disc.height = 0.004
 	disc.radial_segments = 20
 	disc.rings = 1
@@ -166,6 +197,8 @@ func _ready() -> void:
 	world_camera.far = 250.0
 	world_camera.current = true
 	world.add_child(world_camera)
+	_sky = RunSky.new()
+	world_camera.add_child(_sky)
 	_image = TextureRect.new()
 	_image.name = "WorldImage"
 	_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -179,6 +212,40 @@ func _ready() -> void:
 		if _chunks.is_empty():
 			_chunks = _whole_grid()
 		rebuild_terrain()
+
+
+func _add_backdrop(layer: String) -> void:
+	var holder := Node3D.new()
+	holder.name = "Backdrop" + layer.capitalize()
+	holder.scale = Vector3.ONE * float(Backdrops.LAYERS[layer]["scale"])
+	world.add_child(holder)
+	_backdrops[layer] = holder
+	_backdrop_tiles[layer] = []
+	for index in BACKDROP_POOL:
+		var tile := _layered_node("Tile%d" % index, ["Lit", "Glow", "Halo"])
+		for part: MeshInstance3D in tile.get_children():
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(tile)
+		_backdrop_tiles[layer].append(tile)
+
+
+## A node with one mesh per finish, named after it.
+func _layered_node(node_name: String, layers: Array[String]) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = node_name
+	for layer in layers:
+		var part := MeshInstance3D.new()
+		part.name = layer
+		part.material_override = {"Glow": _glow, "Halo": _halo}.get(layer, _finish)
+		if layer == "Glow" or layer == "Halo":
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(part)
+	return holder
+
+
+## Puts a mesh on the layer the hero light also falls on.
+static func _light_as_hero(part: MeshInstance3D) -> void:
+	part.layers = 1 | Daylight.HERO_LAYER
 
 
 ## Points the view at a run, and snaps the camera to it on the next frame.
@@ -203,8 +270,53 @@ func configure(run: State, chunks: Array[Dictionary] = []) -> void:
 		# A respawn re-frames the same run; only a new run needs re-baking.
 		if fresh:
 			rebuild_terrain()
+			_queue_warm_up()
 			daylight.set_palette(BiomeProps.palette(state.biome)["sky"], true)
 		present(0.0)
+
+
+## A biome's models are sculpted the first time they are wanted, which mid-run
+## would be a stutter at its gate. An endless run lines them all up here, and
+## `_warm_up()` works through the list from the countdown on.
+func _queue_warm_up() -> void:
+	_warm_up_jobs.clear()
+	# A stage never leaves the biome it has just been built in.
+	if is_finite(state.goal_x):
+		return
+	var biomes := ChunkLibrary.Biome.values()
+	for step in range(1, biomes.size()):
+		var biome: int = biomes[(biomes.find(state.biome) + step) % biomes.size()]
+		for layer: String in [Backdrops.FAR, Backdrops.MIDDLE]:
+			_warm_up_jobs.append(_backdrop_for.bind(layer, biome))
+		_warm_up_jobs.append(FoodModels.mesh_for.bind(State.BURGER, biome))
+		_warm_up_jobs.append_array(TerrainModels.warm_up(biome, BiomeProps.palette(biome)))
+		_warm_up_jobs.append_array(BiomeProps.warm_up(biome))
+	for kind: String in [Pests.PIGEON, Pests.GNOME, Pests.SQUIRREL, Pests.ROBO_VAC, Pests.SEAGULL,
+			Pests.HOT_SAUCE]:
+		_warm_up_jobs.append(PestModels.mesh_for.bind(kind))
+	set_process(true)
+
+
+## Only the warm-up runs on the view's own clock, because the countdown, when
+## nothing else moves, is the time to do it. The run itself calls `present()`.
+func _process(_delta: float) -> void:
+	_warm_up()
+
+
+func _warm_up() -> void:
+	var started := Time.get_ticks_usec()
+	while not _warm_up_jobs.is_empty() and Time.get_ticks_usec() - started < WARM_UP_MSEC * 1000.0:
+		(_warm_up_jobs.pop_front() as Callable).call()
+	set_process(not _warm_up_jobs.is_empty())
+
+
+## One layer's meshes, built once. The clouds are the same everywhere; every
+## other layer is per biome.
+func _backdrop_for(layer: String, biome: int) -> Dictionary:
+	var key := layer if layer == Backdrops.CLOUDS else "%s_%d" % [layer, biome]
+	if not _backdrop_meshes.has(key):
+		_backdrop_meshes[key] = Backdrops.tile(layer, biome)
+	return _backdrop_meshes[key]
 
 
 ## Matches the baked chunks to the live ones: new chunks are baked, freed ones
@@ -248,29 +360,25 @@ func rebuild_terrain() -> void:
 	sync_chunks(_chunks)
 
 
-## Terrain, props and glow for one chunk, each a single surface.
+## Terrain, props, lamps and their light for one chunk, each a single surface.
 func _bake(chunk: Dictionary) -> void:
 	var column := int(chunk["column"])
 	var holder: Node3D = _chunk_meshes.get(column)
 	if holder == null:
-		holder = Node3D.new()
-		holder.name = "Chunk_%d" % column
-		for layer: String in ["Terrain", "Props", "Glow"]:
-			var part := MeshInstance3D.new()
-			part.name = layer
-			part.material_override = _glow if layer == "Glow" else _finish
-			if layer == "Glow":
-				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(part)
+		holder = _layered_node("Chunk_%d" % column, ["Terrain", "Props", "Glow", "Halo"])
 		world.add_child(holder)
 		_chunk_meshes[column] = holder
 	var biome := int(chunk.get("biome", ChunkLibrary.Biome.BACKYARD))
 	var width := int(chunk["width"])
-	(holder.get_node("Terrain") as MeshInstance3D).mesh = terrain_mesh(state.grid, column, width, biome)
+	# The course starts at a real edge: behind it is a gap, and drawn as one.
+	var lead_in := LEAD_IN_TILES if column <= 0 else 0
+	(holder.get_node("Terrain") as MeshInstance3D).mesh = terrain_mesh(state.grid, column - lead_in,
+		width + lead_in, biome)
 	var props := BiomeProps.props(state.grid, biome, column, width, bool(chunk.get("gate", false)),
 		state.goal_x)
 	(holder.get_node("Props") as MeshInstance3D).mesh = props["lit"]
 	(holder.get_node("Glow") as MeshInstance3D).mesh = props["glow"]
+	(holder.get_node("Halo") as MeshInstance3D).mesh = props["halo"]
 
 
 func _whole_grid() -> Array[Dictionary]:
@@ -285,61 +393,13 @@ func _whole_grid() -> Array[Dictionary]:
 	}]
 
 
-## One surface for `width` columns from `first`, in `biome`'s colours: soil in
-## a checker so distance reads, a cap on every exposed top, and thin planks for
-## one-way platforms. A back wall below the seam, in the biome's pit colour
-## (earth, pond, manhole, sea), makes every pit read as a hole.
+## One surface for `width` columns from `first`, dressed for `biome`.
 static func terrain_mesh(
 	grid: Grid, first: int, width: int, biome: int = ChunkLibrary.Biome.BACKYARD
 ) -> ArrayMesh:
-	var colours := BiomeProps.palette(biome)
 	var mesh := MeshBuilder.new()
-	var cell_size := Grid.TILE * Art.WORLD_SCALE
-	var depth := (grid.bottom_row + 1 - ChunkLibrary.SEAM_ROW + BEDROCK_TILES) * cell_size
-	var corner := Art.world_point(Vector2(first, ChunkLibrary.SEAM_ROW) * Grid.TILE)
-	mesh.box(corner + Vector3(width * cell_size * 0.5, -depth * 0.5, -Art.GROUND_DEPTH * 0.5 - 0.05),
-		Vector3(width * cell_size, depth, 0.1), colours["pit"])
-	var cells: Array[Vector2i] = []
-	for column in range(first, first + width):
-		for row in grid.bottom_row + 1:
-			if grid.tile(Vector2i(column, row)) != Grid.EMPTY:
-				cells.append(Vector2i(column, row))
-	for cell in cells:
-		var centre := Art.world_point((Vector2(cell) + Vector2(0.5, 0.5)) * Grid.TILE)
-		var kind := grid.tile(cell)
-		if kind == Grid.ONE_WAY:
-			var top := centre + Vector3(0, cell_size * 0.5 - 0.08, 0)
-			mesh.box(top, Vector3(cell_size, 0.16, Art.GROUND_DEPTH * 0.6), colours["plank"])
-			continue
-		if kind == Grid.LUNCHBOX or kind == Grid.EMPTY_BOX:
-			FoodModels.lunchbox(mesh, centre, cell_size * 0.92, kind == Grid.EMPTY_BOX)
-			continue
-		var soil: Color = colours["soil"] if (cell.x + cell.y) % 2 == 0 else colours["soil_dark"]
-		if grid.is_slope(cell):
-			var left := Art.world_point(Vector2(cell.x * Grid.TILE,
-				grid.surface_y(cell, cell.x * Grid.TILE)))
-			var right := Art.world_point(Vector2((cell.x + 1) * Grid.TILE,
-				grid.surface_y(cell, (cell.x + 1) * Grid.TILE)))
-			var bottom := Art.world_point(Vector2(cell) * Grid.TILE + Vector2(0, Grid.TILE)).y
-			var high := right if kind == Grid.SLOPE_UP else left
-			mesh.extrude(PackedVector2Array([
-				Vector2(left.x, bottom), Vector2(right.x, bottom), Vector2(high.x, high.y),
-			]), Art.GROUND_DEPTH, soil)
-			var front := Vector3(0, 0.04, Art.GROUND_DEPTH * 0.5)
-			var back := Vector3(0, 0.04, -Art.GROUND_DEPTH * 0.5)
-			mesh.quad(left + front, right + front, right + back, left + back, colours["top"])
-			continue
-		mesh.box(centre, Vector3(cell_size, cell_size, Art.GROUND_DEPTH), soil)
-		if cell.y == grid.bottom_row:
-			# The ground carries on below the frame, so a pit reads as a hole
-			# rather than a gap onto sky.
-			var bedrock := BEDROCK_TILES * cell_size
-			mesh.box(centre - Vector3(0, (cell_size + bedrock) * 0.5, 0),
-				Vector3(cell_size, bedrock, Art.GROUND_DEPTH), colours["soil_dark"])
-		if not grid.is_solid(cell + Vector2i.UP) and not grid.is_slope(cell + Vector2i.UP):
-			var cap := centre + Vector3(0, cell_size * 0.5 + 0.04, 0)
-			mesh.box(cap, Vector3(cell_size, 0.12, Art.GROUND_DEPTH + 0.04), colours["top"])
-	return mesh.finish()
+	TerrainModels.bake(mesh, grid, first, width, biome, BiomeProps.palette(biome))
+	return mesh.finish(false)
 
 
 ## The camera's left edge in simulation units; the model clamps Dolce to it.
@@ -364,37 +424,62 @@ func present(delta: float) -> void:
 	_present_pests()
 	_present_shadow()
 	_present_camera(moving_delta)
-	_present_backdrop()
 	var light_time := state.elapsed if day_night_enabled and not reduced_motion else 0.0
-	daylight.set_palette(BiomeProps.palette(state.biome)["sky"], reduced_motion)
+	var colours := BiomeProps.palette(state.biome)
+	daylight.set_palette(colours["sky"], reduced_motion)
 	daylight.advance(moving_delta)
 	daylight.set_elapsed(light_time)
+	# Lamps bloom as it gets dark; by day they are only a hint.
+	_halo.albedo_color.a = maxf(float(colours.get("halo", 0.0)), lerpf(0.12, 1.0, daylight.darkness))
+	_present_backdrop()
 
 
-## Shows one run event: Dolce's reaction and its puff of dust, crumbs or
-## feathers. Read-only, like everything else here.
+## Shows one run event: Dolce's reaction and its puff of dust, crumbs, feathers
+## or sparkles. Read-only, like everything else here.
 func react(event: Dictionary) -> void:
 	if dolce == null or state == null:
 		return
 	var feet := Art.world_point(state.position)
+	var cell: Vector2i = event.get("cell", Vector2i.ZERO)
+	var at := Art.world_point((Vector2(cell) + Vector2(0.5, 0.5)) * Grid.TILE)
 	match str(event.get("kind", "")):
 		"jump":
-			particles.burst(feet, 3, DUST, 0.1, 0.35, 0.2, 0.35)
+			particles.burst(feet, 3, DUST, 0.12, 0.35, 0.2, 0.35)
 		"land":
 			dolce.react("land")
 			var impact := clampf(float(event.get("speed", 0.0)) / 1200.0, 0.3, 1.0)
-			particles.burst(feet, roundi(4 + 4 * impact), DUST, 0.12 * impact + 0.05,
+			particles.burst(feet, roundi(4 + 4 * impact), DUST, 0.14 * impact + 0.06,
 				0.7 * impact, 0.35, 0.45)
 		"stomp":
 			dolce.react("stomp")
 			particles.burst(feet + Vector3(0, -0.1, 0), 8, FEATHERS, 0.1, 0.9, 0.8, 0.5)
+			_sparkle(feet, 5, Art.CREAM, 2.0)
 		"eat":
 			dolce.react("eat")
-			var cell: Vector2i = event.get("cell", Vector2i.ZERO)
-			var at := Art.world_point((Vector2(cell) + Vector2(0.5, 0.5)) * Grid.TILE)
-			particles.burst(at, 5, FoodModels.BUN, 0.06, 0.5, 0.5, 0.35)
+			particles.burst(at, 5, FoodModels.BUN, 0.09, 0.6, 0.7, 0.4)
+			_sparkle(at, 5, Art.MUSTARD, 1.7)
+		"lunchbox":
+			_sparkle(at + Vector3(0, 0.55, 0), 5, Art.CREAM, 1.9)
+		"full":
+			_sparkle(feet + Vector3(0, 0.40, 0), 9, Art.MUSTARD, 3.0)
+		"heart":
+			_float_hearts(feet, 4, 2.6)
+		"goal":
+			_float_hearts(feet, 7, 4.0)
+			_sparkle(feet + Vector3(0, 0.40, 0), 9, Art.MUSTARD, 3.0)
 		"hurt", "shrink":
 			dolce.react("hurt")
+
+
+func _sparkle(at: Vector3, count: int, color: Color, speed: float) -> void:
+	particles.burst(at + Vector3(0, 0, IN_FRONT), count, color, 0.24, speed, 0.8, 0.6,
+		PawParticles.SPARKLE)
+
+
+## Above her ears, so they never cover the face they are for.
+func _float_hearts(feet: Vector3, count: int, speed: float) -> void:
+	particles.burst(feet + Vector3(0, 0.85, IN_FRONT), count, Art.PINK, 0.28, speed, 1.5, 1.1,
+		PawParticles.HEART)
 
 
 func set_reduced_motion(value: bool) -> void:
@@ -430,7 +515,8 @@ func _present_items() -> void:
 			var chunk := _chunk_at(cell.x)
 			food.mesh = FoodModels.mesh_for(state.items[cell],
 				int(chunk.get("biome", ChunkLibrary.Biome.BACKYARD)))
-			food.material_override = _finish
+			food.material_override = _toy
+			_light_as_hero(food)
 			food.position = Art.world_point((Vector2(cell) + Vector2(0.5, 0.5)) * Grid.TILE)
 			world.add_child(food)
 			_items[cell] = food
@@ -448,7 +534,8 @@ func _present_pests() -> void:
 			var body := MeshInstance3D.new()
 			body.name = "%s_%d" % [pest["kind"], id]
 			body.mesh = PestModels.mesh_for(pest["kind"])
-			body.material_override = PestModels.finish_for(pest["kind"], _finish)
+			body.material_override = PestModels.finish_for(pest["kind"], _toy)
+			_light_as_hero(body)
 			world.add_child(body)
 			_pests[id] = body
 		var node := _pests[id]
@@ -499,28 +586,48 @@ func _pose_exit(node: MeshInstance3D, pest: Dictionary) -> void:
 			node.scale = Vector3(1.0 + (1.0 - left) * 0.4, left, 1.0 + (1.0 - left) * 0.4)
 
 
-## The far backdrop scrolls at `PARALLAX` of the playfield's speed: real
-## geometry, recycled tile by tile, in the biome she is in.
+## Every backdrop layer scrolls at its own fraction of the playfield's speed:
+## real geometry, recycled tile by tile, in the biome she is in.
 func _present_backdrop() -> void:
-	if not _camera_ready or _backdrop_tiles.is_empty():
+	if not _camera_ready or _backdrops.is_empty():
 		return
 	var focus := camera.x * Art.WORLD_SCALE
 	var ground := Art.world_point(Vector2(0.0, ChunkLibrary.SEAM_ROW * Grid.TILE)).y
-	_far_ground.position = Vector3(focus, ground - 0.08, BiomeProps.BACKDROP_DEPTH * 0.5 - 0.8)
+	_far_ground.position = Vector3(focus, ground + BiomeProps.BEYOND - 0.05,
+		-Art.GROUND_DEPTH * 0.5 - FAR_GROUND_DEPTH * 0.5)
 	_far_ground_finish.albedo_color = BiomeProps.far_ground(state.biome)
-	_backdrop.position = Vector3(focus * (1.0 - BiomeProps.PARALLAX), ground, BiomeProps.BACKDROP_DEPTH)
-	if not _backdrop_meshes.has(state.biome):
-		_backdrop_meshes[state.biome] = BiomeProps.backdrop(state.biome)
-	var meshes: Dictionary = _backdrop_meshes[state.biome]
-	# In the backdrop's own, unscaled space: what is on screen, tile by tile.
-	var half := size.x / maxf(_zoom, 0.0001) * Art.WORLD_SCALE * 0.5 / BiomeProps.BACKDROP_SCALE
-	var local_centre := focus * BiomeProps.PARALLAX / BiomeProps.BACKDROP_SCALE
-	var first := floori((local_centre - half) / BiomeProps.BACKDROP_TILE)
-	for index in _backdrop_tiles.size():
-		var tile := _backdrop_tiles[index]
-		tile.position = Vector3((first + index) * BiomeProps.BACKDROP_TILE, 0.0, 0.0)
-		(tile.get_node("Lit") as MeshInstance3D).mesh = meshes["lit"]
-		(tile.get_node("Glow") as MeshInstance3D).mesh = meshes["glow"]
+	var view := size / maxf(_zoom, 0.0001) * Art.WORLD_SCALE
+	var drift := 0.0 if reduced_motion else state.elapsed * CLOUD_DRIFT
+	for layer: String in _backdrops:
+		var traits: Dictionary = Backdrops.LAYERS[layer]
+		var scale_down := float(traits["scale"])
+		var parallax := float(traits["parallax"])
+		var depth := float(traits["depth"])
+		var slide := drift if layer == Backdrops.CLOUDS else 0.0
+		var lift := float(traits["lift"])
+		if layer == Backdrops.CLOUDS:
+			# Clouds keep their height in the frame, however far the view tilts.
+			var offset := CHASE_OFFSET if chase_camera else CAMERA_OFFSET
+			lift += depth * offset.y / Vector2(offset.x, offset.z).length()
+		_backdrops[layer].position = Vector3(focus * (1.0 - parallax) - slide,
+			ground + BiomeProps.BEYOND + lift, depth)
+		var meshes := _backdrop_for(layer, state.biome)
+		# In the layer's own, unscaled space: what is on screen, tile by tile.
+		# The angled Chase view looks further ahead the deeper a layer is.
+		var lean := -CHASE_OFFSET.x / CHASE_OFFSET.z * -depth if chase_camera else 0.0
+		var from := (focus * parallax + slide + lean - view.x * 0.5) / scale_down
+		var first := floori(from / Backdrops.TILE)
+		for index in BACKDROP_POOL:
+			var tile: Node3D = _backdrop_tiles[layer][index]
+			tile.position = Vector3((first + index) * Backdrops.TILE, 0.0, 0.0)
+			(tile.get_node("Lit") as MeshInstance3D).mesh = meshes["lit"]
+			(tile.get_node("Glow") as MeshInstance3D).mesh = meshes["glow"]
+			(tile.get_node("Halo") as MeshInstance3D).mesh = meshes["halo"]
+	# Where the far backdrop meets the land, as a fraction of the frame.
+	var foot := world_camera.global_transform.affine_inverse() \
+		* Vector3(focus, ground, float(Backdrops.LAYERS[Backdrops.FAR]["depth"]))
+	_sky.present(view, daylight, 0.5 - foot.y / maxf(view.y, 0.001),
+		0.0 if reduced_motion else focus * 0.002)
 
 
 ## A puff behind her paws for every stretch of ground she runs, never while
@@ -588,10 +695,10 @@ func _present_camera(delta: float) -> void:
 	var clear := 1.0 - (bottom_inset + 12.0) / size.y if bottom_inset > 0.0 else 1.0
 	var ground_line := minf(GROUND_LINE, clear)
 	var target_y := seam - view_size.y * (ground_line - 0.5)
-	# Rise with her only once she nears the top of the frame.
-	var ceiling := target_y - view_size.y * 0.5 + maxf(size.y * 0.2, top_inset) / _zoom
-	if state.position.y - State.BODY_SIZE.y < ceiling:
-		target_y += state.position.y - State.BODY_SIZE.y - ceiling
+	# Rise with her only once she nears the top of the frame, or her ears the
+	# counters: on a short screen those come first, even with her paws down.
+	var highest := maxf(size.y * 0.2 / _zoom + State.BODY_SIZE.y, top_inset / _zoom + TALLEST)
+	target_y += minf(0.0, state.position.y - highest - (target_y - view_size.y * 0.5))
 	# A zero-step redraw is a layout/settings change, which must frame at once.
 	if reduced_motion or not _camera_ready or is_zero_approx(delta):
 		camera.y = target_y
@@ -603,6 +710,9 @@ func _present_camera(delta: float) -> void:
 	var offset := CHASE_OFFSET if chase_camera else CAMERA_OFFSET
 	world_camera.position = focus + offset
 	world_camera.look_at(focus, Vector3.UP)
+	var deeper := CHASE_HAZE_EXTRA if chase_camera else 0.0
+	daylight.environment.fog_depth_begin = HAZE_FROM + deeper
+	daylight.environment.fog_depth_end = HAZE_TO + deeper
 	if chase_camera:
 		# Preserve Side's ground anchor at Dolce's x. Otherwise the angled
 		# ground plane would drop her behind touch controls on a wide phone.
